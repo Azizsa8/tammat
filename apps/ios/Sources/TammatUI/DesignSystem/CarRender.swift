@@ -154,10 +154,10 @@ public struct CarTopView: View {
                 // Headlights: thin LED blades with a soft glow.
                 ForEach([-1.0, 1.0], id: \.self) { side in
                     Capsule().fill(TColor.led)
-                        .frame(width: w * 0.2, height: max(2, h * 0.008))
-                        .rotationEffect(.degrees(side * -14))
+                        .frame(width: w * 0.15, height: max(2, h * 0.007))
+                        .rotationEffect(.degrees(side * -10))
                         .shadow(color: TColor.led.opacity(0.9), radius: w * 0.02)
-                        .position(x: w * (0.5 + side * 0.28), y: h * 0.04)
+                        .position(x: w * (0.5 + side * 0.24), y: h * 0.06)
                 }
                 // Tail light bar across the rear.
                 Capsule().fill(TColor.tail)

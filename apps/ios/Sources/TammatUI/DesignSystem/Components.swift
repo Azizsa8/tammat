@@ -289,7 +289,8 @@ public struct TScroll<Content: View>: View {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public var body: some View {
         if snapshot {
-            VStack(spacing: 0) { content; Spacer(minLength: 0) }
+            VStack(spacing: 0) { content }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             ScrollView { content }.scrollIndicators(.hidden)
         }
