@@ -15,7 +15,8 @@ public struct AppShell: View {
                 case .settings: SettingsView()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
             TabBar(tab: $tab)
         }
         .background(TColor.canvas.ignoresSafeArea())

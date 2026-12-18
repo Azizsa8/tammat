@@ -20,12 +20,13 @@ public struct HomeView: View {
                 HStack(alignment: .top, spacing: TSpace.s) {
                     TCard {
                         VStack(alignment: .leading, spacing: TSpace.s) {
-                            HStack {
-                                T(Copy.activeCase).font(TFont.headline).foregroundStyle(TColor.ink)
-                                Spacer()
+                            T(Copy.activeCase).font(TFont.headline).foregroundStyle(TColor.ink)
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                            HStack(spacing: TSpace.xs) {
                                 Tag(text: Copy.underReview, fg: TColor.ink, bg: TColor.warningSoft)
+                                T(Copy.updatedAgo).font(TFont.micro).foregroundStyle(TColor.inkTertiary)
+                                    .lineLimit(1).minimumScaleFactor(0.8)
                             }
-                            T(Copy.updatedAgo).font(TFont.micro).foregroundStyle(TColor.inkTertiary)
                             StepBar(total: 9, done: 4)
                             HStack(alignment: .firstTextBaseline) {
                                 Text("4").font(TFont.display).foregroundStyle(TColor.ink)
