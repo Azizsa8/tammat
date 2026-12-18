@@ -7,18 +7,16 @@ public struct HomeView: View {
         TScroll {
             VStack(spacing: TSpace.m) {
                 TopBar(title: Copy.vehicleName, subtitle: Copy.plate) {
-                    HStack(spacing: TSpace.xs) {
-                        CircleButton("bell", label: Copy.notifications, style: .flat, badge: true)
-                        Avatar()
-                    }
+                    CircleButton("bell", label: Copy.notifications, style: .flat, badge: true)
                 }
 
                 // Hero: the driver's car, side-on, resting on a soft floor shadow.
                 ZStack {
-                    Ellipse().fill(Color.black.opacity(0.10)).frame(width: 260, height: 26).blur(radius: 12).offset(y: 52)
-                    CarTopView().frame(height: 300).rotationEffect(.degrees(-90))
+                    Ellipse().fill(Color.black.opacity(0.12)).frame(width: 230, height: 22).blur(radius: 12).offset(y: 46)
+                    CarTopView().frame(height: 240).rotationEffect(.degrees(-90))
                 }
-                .frame(height: 170)
+                .frame(height: 130)
+                .padding(.vertical, TSpace.xs)
                 .environment(\.layoutDirection, .leftToRight)
 
                 HStack(alignment: .top, spacing: TSpace.s) {

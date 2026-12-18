@@ -47,7 +47,7 @@ public enum Copy {
     static let more = Phrase(ar: "المزيد", en: "More")
 
     // Home
-    static let vehicleName = Phrase(ar: "تويوتا كامري 2024", en: "Toyota Camry 2024")
+    static let vehicleName = Phrase(ar: "كامري 2024", en: "Camry 2024")
     static let plate = Phrase(ar: "أ ب ج 1234", en: "ABJ 1234")
     static let activeCase = Phrase(ar: "البلاغ الحالي", en: "Current case")
     static let underReview = Phrase(ar: "قيد المراجعة", en: "Under review")
