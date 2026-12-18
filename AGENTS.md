@@ -90,7 +90,7 @@ Risks:     anything the next agent must know
 - Truth levels on every fact: Reported, Verified, Suggested (AI), Reviewed, Official. AI output is only ever "Suggested".
 - Never imply fault. Banned in any UI string: at fault, your fault, guilty, admit, blame.
 - Banned filler: oops, awesome, amazing, seamless, effortless, smart, magic, just, simply, easy, AI-powered.
-- No gradients for decoration, no glow, no sparkle/robot icons for AI, no confetti, no fake progress bars.
+- Gradients only to render material and depth (car paint, glass, raised controls), only from tokens; never as decorative backgrounds. No neon glow, no sparkle/robot icons for AI, no confetti, no fake progress bars.
 - One primary action per screen. Spinners over 400 ms have a label.
 - Evidence is never lost: everything captured is saved on the phone first, uploaded later, hashed (SHA-256) and locked at submit.
 - Personal data stays in Saudi Arabia (PDPL).

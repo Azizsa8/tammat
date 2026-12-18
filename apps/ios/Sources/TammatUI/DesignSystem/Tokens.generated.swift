@@ -17,8 +17,20 @@ public enum TColor {
     public static let dangerSoft = Color(light: 0xFDE1DC, dark: 0x3A1612)
     public static let warning = Color(light: 0xE9A800, dark: 0xF5BF2A)
     public static let warningSoft = Color(light: 0xFCF0CC, dark: 0x3A2E0A)
-    public static let car = Color(light: 0x1C1E22, dark: 0x2A2D33)
-    public static let carGlass = Color(light: 0x3A3E46, dark: 0x454A53)
+    public static let raisedHi = Color(light: 0xFFFFFF, dark: 0x23262B)
+    public static let raisedLo = Color(light: 0xE8EAEE, dark: 0x131518)
+    public static let actionHi = Color(light: 0x383B42, dark: 0xFFFFFF)
+    public static let actionLo = Color(light: 0x08090B, dark: 0xD6D9DE)
+    public static let paintHi = Color(light: 0x4A4E57, dark: 0x555A64)
+    public static let paintMid = Color(light: 0x23262C, dark: 0x2B2F36)
+    public static let paintLo = Color(light: 0x0A0B0D, dark: 0x0E1013)
+    public static let glassHi = Color(light: 0x6B7385, dark: 0x6F7789)
+    public static let glassLo = Color(light: 0x101217, dark: 0x0C0E12)
+    public static let rim = Color(light: 0xD4D8DE, dark: 0xA9AFB8)
+    public static let rimShade = Color(light: 0x6E747D, dark: 0x555A62)
+    public static let tire = Color(light: 0x0B0B0C, dark: 0x060607)
+    public static let led = Color(light: 0xF4F8FF, dark: 0xF4F8FF)
+    public static let tail = Color(light: 0xFF3B30, dark: 0xFF4A3D)
 }
 
 public enum TRadius {
@@ -49,8 +61,10 @@ public enum TSize {
 
 public struct TShadow: Sendable { public let y: CGFloat; public let blur: CGFloat; public let opacity: Double }
 public enum TShadows {
-    public static let card = TShadow(y: 10, blur: 30, opacity: 0.07)
-    public static let float = TShadow(y: 16, blur: 40, opacity: 0.12)
+    public static let ambient = TShadow(y: 2, blur: 6, opacity: 0.05)
+    public static let card = TShadow(y: 14, blur: 34, opacity: 0.08)
+    public static let float = TShadow(y: 18, blur: 40, opacity: 0.18)
+    public static let flat = TShadow(y: 0, blur: 0, opacity: 0)
 }
 
 public enum TFont {

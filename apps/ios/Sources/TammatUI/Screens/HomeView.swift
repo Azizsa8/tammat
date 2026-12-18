@@ -10,14 +10,12 @@ public struct HomeView: View {
                     CircleButton("bell", label: Copy.notifications, style: .flat, badge: true)
                 }
 
-                // Hero: the driver's car, side-on, resting on a soft floor shadow.
-                ZStack {
-                    Ellipse().fill(Color.black.opacity(0.12)).frame(width: 230, height: 22).blur(radius: 12).offset(y: 46)
-                    CarTopView().frame(height: 240).rotationEffect(.degrees(-90))
-                }
-                .frame(height: 130)
-                .padding(.vertical, TSpace.xs)
-                .environment(\.layoutDirection, .leftToRight)
+                // Hero: the driver's car, side-on. Drag to tilt it in 3D.
+                CarSideView()
+                    .frame(height: 140)
+                    .padding(.horizontal, TSpace.s)
+                    .padding(.vertical, TSpace.xs)
+                    .tiltable(max: 18)
 
                 HStack(alignment: .top, spacing: TSpace.s) {
                     TCard {
