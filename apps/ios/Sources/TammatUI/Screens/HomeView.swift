@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Driver home: their car, the open case and what happens next. One primary action: report.
 public struct HomeView: View {
-    public init() {}
+    private let onReport: () -> Void
+    public init(onReport: @escaping () -> Void = {}) { self.onReport = onReport }
     public var body: some View {
         TScroll {
             VStack(spacing: TSpace.m) {
@@ -87,7 +88,7 @@ public struct HomeView: View {
             .padding(.bottom, 100)
         }
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(Copy.reportAccident, icon: "camera")
+            PrimaryButton(Copy.reportAccident, icon: "camera", action: onReport)
                 .padding(.horizontal, TSpace.l)
                 .padding(.bottom, TSpace.s)
         }

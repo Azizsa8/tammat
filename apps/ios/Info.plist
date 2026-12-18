@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Merged by xtool on top of its generated Info.plist (xtool.yml: infoPath). -->
+    <key>NSCameraUsageDescription</key>
+    <string>يستخدم تمت الكاميرا لتصوير أضرار الحادث. Tammat uses the camera to photograph accident damage.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>يستخدم تمت موقعك لتسجيل مكان الحادث. Tammat uses your location to record where the accident happened.</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>ar</string>
+    <key>UIRequiresFullScreen</key>
+    <true/>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+    </array>
+</dict>
+</plist>

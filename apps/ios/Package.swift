@@ -18,7 +18,8 @@ let package = Package(
         // Domain rules. No UI imports.
         .target(name: "TammatCore", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
         // Design system + screens. Builds for iOS and macOS so CI can render screenshots.
-        .target(name: "TammatUI", dependencies: ["TammatCore"]),
+        // Swift 5 mode here: AVFoundation's delegate callbacks are not yet Sendable-clean.
+        .target(name: "TammatUI", dependencies: ["TammatCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
         // App entry point only.
         .target(name: "Tammat", dependencies: ["TammatUI"]),
         .testTarget(name: "TammatCoreTests", dependencies: ["TammatCore"]),

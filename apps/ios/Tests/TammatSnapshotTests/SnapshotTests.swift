@@ -3,6 +3,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import TammatUI
+import TammatCore
 
 /// Renders every driver screen to PNG at iPhone 15 size. CI uploads the folder as review proof.
 @MainActor
@@ -16,8 +17,12 @@ struct SnapshotTests {
     }()
 
     func render(_ name: String, tab: AppTab, height: CGFloat = 844) throws {
+        try render(name, height: height) { AppShell(tab: tab) }
+    }
+
+    func render<V: View>(_ name: String, height: CGFloat = 844, @ViewBuilder _ make: () -> V) throws {
         for (lang, scheme) in [(Lang.ar, ColorScheme.light), (.ar, .dark), (.en, .light)] {
-            let view = AppShell(tab: tab)
+            let view = make()
                 .padding(.top, 54) // status-bar inset, which real devices supply
                 .background(TColor.canvas)
                 .frame(width: 390, height: height)
@@ -39,5 +44,27 @@ struct SnapshotTests {
     @Test func timeline() throws { try render("02-case", tab: .cases) }
     @Test func coverage() throws { try render("03-coverage", tab: .capture) }
     @Test func settings() throws { try render("04-settings", tab: .settings) }
+
+    @Test func triageQuestion() throws {
+        try render("05-triage-question") { SafetyTriageView().background(TColor.canvas) }
+    }
+    @Test func triageEmergency() throws {
+        try render("06-triage-emergency") { SafetyTriageView(answers: [.injury: .yes, .fire: .yes]).background(TColor.canvas) }
+    }
+    @Test func triageSafe() throws {
+        try render("07-triage-safe") {
+            SafetyTriageView(answers: [.injury: .no, .fire: .no, .inTraffic: .yes, .carsMovable: .yes]).background(TColor.canvas)
+        }
+    }
+    @Test func captureGood() throws {
+        var session = CaptureSession()
+        for t in [ShotTarget.front, .frontRight, .right, .rearRight] { session.record(t, evidenceID: t.rawValue, damage: t == .frontRight) }
+        let good = FrameQuality(meanLuma: 120, sharpness: 300, light: .ok, isSharp: true)
+        try render("08-capture-ready") { CaptureView(model: CaptureModel(session: session), previewQuality: good) }
+    }
+    @Test func captureBlocked() throws {
+        let blurry = FrameQuality(meanLuma: 30, sharpness: 12, light: .tooDark, isSharp: false)
+        try render("09-capture-blocked") { CaptureView(model: CaptureModel(), previewQuality: blurry) }
+    }
 }
 #endif

@@ -49,26 +49,66 @@ struct PressStyle: ButtonStyle {
 }
 
 /// The one primary action of a screen: black pill, full width, lit from above.
+/// `.danger` is reserved for calling emergency services.
 public struct PrimaryButton: View {
+    public enum Tone { case action, danger }
     private let title: Phrase
     private let icon: String?
+    private let tone: Tone
     private let action: () -> Void
-    public init(_ title: Phrase, icon: String? = nil, action: @escaping () -> Void = {}) {
-        self.title = title; self.icon = icon; self.action = action
+    public init(_ title: Phrase, icon: String? = nil, tone: Tone = .action, action: @escaping () -> Void = {}) {
+        self.title = title; self.icon = icon; self.tone = tone; self.action = action
+    }
+    private var fill: LinearGradient {
+        switch tone {
+        case .action: LinearGradient(colors: [TColor.actionHi, TColor.actionLo], startPoint: .top, endPoint: .bottom)
+        case .danger: LinearGradient(colors: [TColor.danger.opacity(0.88), TColor.danger], startPoint: .top, endPoint: .bottom)
+        }
     }
     public var body: some View {
         Button(action: action) {
             HStack(spacing: TSpace.xs) {
-                if let icon { Image(systemName: icon).font(.system(size: 17, weight: .medium)) }
+                if let icon { Image(systemName: icon).font(.system(size: 17, weight: .semibold)) }
                 T(title).font(TFont.headline)
             }
-            .foregroundStyle(TColor.onAction)
+            .foregroundStyle(tone == .danger ? Color.white : TColor.onAction)
             .frame(maxWidth: .infinity, minHeight: TSize.primaryButton)
-            .background(LinearGradient(colors: [TColor.actionHi, TColor.actionLo], startPoint: .top, endPoint: .bottom), in: Capsule())
+            .background(fill, in: Capsule())
             .overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-            .tShadow(TShadows.float)
+            .shadow(color: (tone == .danger ? TColor.danger : Color.black).opacity(0.22), radius: 20, y: 12)
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// Quiet text action, for the secondary path on a screen.
+public struct TextAction: View {
+    let title: Phrase
+    var action: () -> Void = {}
+    public var body: some View {
+        Button(action: action) {
+            T(title).font(TFont.body.weight(.medium)).foregroundStyle(TColor.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// Large icon in a soft double halo, used as the visual anchor of a full-screen step.
+public struct HaloIcon: View {
+    let symbol: String
+    var tint: Color = TColor.ink
+    var size: CGFloat = 96
+    public var body: some View {
+        ZStack {
+            Circle().fill(tint.opacity(0.06)).frame(width: size + 48, height: size + 48)
+            Circle().fill(tint.opacity(0.10)).frame(width: size + 22, height: size + 22)
+            Circle().fill(LinearGradient(colors: [TColor.raisedHi, TColor.raisedLo], startPoint: .top, endPoint: .bottom))
+                .frame(width: size, height: size)
+                .shadow(color: .black.opacity(0.10), radius: 10, y: 6)
+            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .regular)).foregroundStyle(tint)
+        }
+        .accessibilityHidden(true)
     }
 }
 

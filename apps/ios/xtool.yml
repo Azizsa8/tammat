@@ -2,3 +2,4 @@ version: 1
 # Change to the bundle ID registered in your Apple Developer account before release.
 bundleID: sa.tammat.driver
 product: Tammat
+infoPath: Info.plist
