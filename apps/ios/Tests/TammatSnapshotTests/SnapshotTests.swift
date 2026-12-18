@@ -27,7 +27,8 @@ struct SnapshotTests {
             renderer.scale = 2
             NSApplication.shared.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let image = try #require(renderer.nsImage)
-            let rep = try #require(NSBitmapImageRep(data: try #require(image.tiffRepresentation)))
+            let tiff = try #require(image.tiffRepresentation)
+            let rep = try #require(NSBitmapImageRep(data: tiff))
             let png = try #require(rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]))
             try png.write(to: Self.outDir.appendingPathComponent("\(name)-\(lang.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
         }
