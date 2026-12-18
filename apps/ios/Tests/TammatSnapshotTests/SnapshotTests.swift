@@ -20,11 +20,11 @@ struct SnapshotTests {
         try render(name, height: height) { AppShell(tab: tab) }
     }
 
-    func render<V: View>(_ name: String, height: CGFloat = 844, @ViewBuilder _ make: () -> V) throws {
+    func render<V: View>(_ name: String, height: CGFloat = 844, background: Color = TColor.canvas, @ViewBuilder _ make: () -> V) throws {
         for (lang, scheme) in [(Lang.ar, ColorScheme.light), (.ar, .dark), (.en, .light)] {
             let view = make()
                 .padding(.top, 54) // status-bar inset, which real devices supply
-                .background(TColor.canvas)
+                .background(background)
                 .frame(width: 390, height: height)
                 .tammatLanguage(lang)
                 .environment(\.colorScheme, scheme)
@@ -60,11 +60,11 @@ struct SnapshotTests {
         var session = CaptureSession()
         for t in [ShotTarget.front, .frontRight, .right, .rearRight] { session.record(t, evidenceID: t.rawValue, damage: t == .frontRight) }
         let good = FrameQuality(meanLuma: 120, sharpness: 300, light: .ok, isSharp: true)
-        try render("08-capture-ready") { CaptureView(model: CaptureModel(session: session), previewQuality: good) }
+        try render("08-capture-ready", background: .black) { CaptureView(model: CaptureModel(session: session), previewQuality: good) }
     }
     @Test func captureBlocked() throws {
         let blurry = FrameQuality(meanLuma: 30, sharpness: 12, light: .tooDark, isSharp: false)
-        try render("09-capture-blocked") { CaptureView(model: CaptureModel(), previewQuality: blurry) }
+        try render("09-capture-blocked", background: .black) { CaptureView(model: CaptureModel(), previewQuality: blurry) }
     }
 }
 #endif

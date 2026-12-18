@@ -159,7 +159,7 @@ public struct CaptureView: View {
             Spacer()
             if let next = model.session.next {
                 HStack(spacing: TSpace.xs) {
-                    Text("\(model.session.capturedCount + 1)/\(model.session.plan.count)")
+                    Text(verbatim: "\(model.session.capturedCount + 1)/\(model.session.plan.count)")
                         .font(TFont.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.7))
                     T(next.phrase).font(TFont.headline).foregroundStyle(.white)

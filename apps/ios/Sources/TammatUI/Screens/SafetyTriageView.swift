@@ -124,12 +124,13 @@ private struct StepDots: View {
 
 /// Always-visible way out: one tap to call 911, on every triage screen.
 private struct EmergencyStrip: View {
+    @Environment(\.openURL) private var openURL
     var body: some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(TColor.danger)
             T(Copy.inDanger).font(TFont.caption.weight(.medium)).foregroundStyle(TColor.ink)
             Spacer()
-            Link(destination: URL(string: "tel:911")!) {
+            Button { openURL(EmergencyService.unified.telURL) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "phone.fill").font(.system(size: 13))
                     T(Copy.call911).font(TFont.caption.weight(.semibold))
@@ -138,6 +139,7 @@ private struct EmergencyStrip: View {
                 .padding(.horizontal, TSpace.m).frame(height: 36)
                 .background(TColor.danger, in: Capsule())
             }
+            .buttonStyle(PressStyle())
         }
         .padding(.leading, TSpace.m).padding(.trailing, 6).frame(height: 48)
         .background(TColor.dangerSoft, in: Capsule())
@@ -147,6 +149,7 @@ private struct EmergencyStrip: View {
 // MARK: Outcome
 
 private struct OutcomeStep: View {
+    @Environment(\.openURL) private var openURL
     let outcome: TriageOutcome
     let onClose: () -> Void
     let onStartCapture: () -> Void
@@ -196,10 +199,9 @@ private struct OutcomeStep: View {
 
             VStack(spacing: TSpace.xs) {
                 if outcome.isEmergency {
-                    Link(destination: URL(string: "tel:911")!) {
-                        PrimaryButtonLabel(title: Copy.call911, icon: "phone.fill", tone: .danger)
+                    PrimaryButton(Copy.call911, icon: "phone.fill", tone: .danger) {
+                        openURL(EmergencyService.unified.telURL)
                     }
-                    .buttonStyle(PressStyle())
                     TextAction(title: Copy.continueLater, action: onStartCapture)
                 } else {
                     PrimaryButton(Copy.iAmSafeContinue, icon: "camera", action: onStartCapture)
@@ -221,31 +223,13 @@ private struct OutcomeStep: View {
     }
 }
 
-/// Visual of PrimaryButton for use inside a Link (tel: URLs need Link, not Button).
-private struct PrimaryButtonLabel: View {
-    let title: Phrase
-    let icon: String
-    let tone: PrimaryButton.Tone
-    var body: some View {
-        HStack(spacing: TSpace.xs) {
-            Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-            T(title).font(TFont.headline)
-        }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, minHeight: TSize.primaryButton)
-        .background(LinearGradient(colors: [TColor.danger.opacity(0.88), TColor.danger], startPoint: .top, endPoint: .bottom), in: Capsule())
-        .overlay(Capsule().stroke(LinearGradient(colors: [Color.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
-        .shadow(color: TColor.danger.opacity(0.25), radius: 20, y: 12)
-    }
-}
-
 private struct ActionRow: View {
     let number: Int
     let text: Phrase
     let urgent: Bool
     var body: some View {
         HStack(spacing: TSpace.m) {
-            Text("\(number)").font(TFont.headline.monospacedDigit())
+            Text(verbatim: "\(number)").font(TFont.headline.monospacedDigit())
                 .foregroundStyle(urgent ? .white : TColor.ink)
                 .frame(width: 34, height: 34)
                 .background(urgent ? TColor.danger : TColor.surfaceSunken, in: Circle())
@@ -257,6 +241,7 @@ private struct ActionRow: View {
 }
 
 private struct ServiceChip: View {
+    @Environment(\.openURL) private var openURL
     let service: EmergencyService
     private var label: Phrase {
         switch service {
@@ -267,7 +252,7 @@ private struct ServiceChip: View {
         }
     }
     var body: some View {
-        Link(destination: URL(string: "tel:\(service.rawValue)")!) {
+        Button { openURL(service.telURL) } label: {
             HStack(spacing: 6) {
                 Image(systemName: "phone").font(.system(size: 13))
                 T(label).font(TFont.caption.weight(.medium))
@@ -277,5 +262,10 @@ private struct ServiceChip: View {
             .background(TColor.surface, in: Capsule())
             .overlay(Capsule().stroke(TColor.line, lineWidth: 1))
         }
+        .buttonStyle(PressStyle())
     }
+}
+
+extension EmergencyService {
+    var telURL: URL { URL(string: "tel:\(rawValue)")! }
 }
