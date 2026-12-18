@@ -24,7 +24,7 @@ public struct CaseTimelineView: View {
     ]
 
     public var body: some View {
-        ScrollView {
+        TScroll {
             VStack(spacing: TSpace.m) {
                 TopBar(title: Copy.myCase, subtitle: Copy.caseNumber) {
                     CircleButton("ellipsis", label: Copy.more, style: .flat)
@@ -71,7 +71,6 @@ public struct CaseTimelineView: View {
             .padding(.horizontal, TSpace.l)
             .padding(.bottom, TSpace.xl)
         }
-        .scrollIndicators(.hidden)
     }
 
     struct Dot: View {

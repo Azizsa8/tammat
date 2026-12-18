@@ -23,6 +23,7 @@ struct SnapshotTests {
                 .frame(width: 390, height: 844)
                 .tammatLanguage(lang)
                 .environment(\.colorScheme, scheme)
+                .environment(\.tammatSnapshotMode, true)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 2
             NSApplication.shared.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)

@@ -208,3 +208,25 @@ public struct TabBar: View {
         .overlay(alignment: .top) { Rectangle().fill(TColor.line).frame(height: 1) }
     }
 }
+
+// MARK: Scroll container
+
+private struct SnapshotModeKey: EnvironmentKey { static let defaultValue = false }
+public extension EnvironmentValues {
+    /// True only when rendering screenshots: ImageRenderer cannot draw ScrollView contents.
+    var tammatSnapshotMode: Bool { get { self[SnapshotModeKey.self] } set { self[SnapshotModeKey.self] = newValue } }
+}
+
+/// Use instead of ScrollView on every screen so screenshots show real content.
+public struct TScroll<Content: View>: View {
+    @Environment(\.tammatSnapshotMode) private var snapshot
+    private let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public var body: some View {
+        if snapshot {
+            VStack(spacing: 0) { content; Spacer(minLength: 0) }
+        } else {
+            ScrollView { content }.scrollIndicators(.hidden)
+        }
+    }
+}

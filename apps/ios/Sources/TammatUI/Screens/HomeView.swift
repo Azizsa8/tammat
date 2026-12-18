@@ -4,7 +4,7 @@ import SwiftUI
 public struct HomeView: View {
     public init() {}
     public var body: some View {
-        ScrollView {
+        TScroll {
             VStack(spacing: TSpace.m) {
                 TopBar(title: Copy.vehicleName, subtitle: Copy.plate) {
                     HStack(spacing: TSpace.xs) {
@@ -90,7 +90,6 @@ public struct HomeView: View {
             .padding(.horizontal, TSpace.l)
             .padding(.bottom, 100)
         }
-        .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(Copy.reportAccident, icon: "camera")
                 .padding(.horizontal, TSpace.l)
