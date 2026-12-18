@@ -5,26 +5,28 @@ on:
     paths: ["apps/ios/**", "packages/design-tokens/**", ".github/workflows/ios.yml"]
   pull_request:
     paths: ["apps/ios/**", "packages/design-tokens/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true   # a newer push replaces an older run: saves macOS minutes
 
 jobs:
-  tests:
-    name: Tests + screen snapshots (macOS)
+  ios:
+    name: Tests, screen snapshots, iPhone build
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Tokens are up to date
         run: node packages/design-tokens/generate.mjs && git diff --exit-code
-      - name: swift test
+      - name: swift test (core rules + snapshots)
         working-directory: apps/ios
         env: { SNAPSHOT_DIR: "${{ github.workspace }}/snapshots" }
         run: swift test
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screen-snapshots, path: snapshots, if-no-files-found: warn }
-  ios-build:
-    name: App builds for iPhone
-    runs-on: macos-latest
-    defaults: { run: { working-directory: apps/ios } }
-    steps:
-      - uses: actions/checkout@v4
-      - run: set -o pipefail && xcodebuild -scheme Tammat -destination 'generic/platform=iOS' -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -30
+      - name: App builds for iPhone
+        working-directory: apps/ios
+        run: set -o pipefail && xcodebuild -scheme Tammat -destination 'generic/platform=iOS' -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -30
