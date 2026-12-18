@@ -15,7 +15,7 @@ struct SnapshotTests {
         return url
     }()
 
-    func render(_ name: String, tab: Tab) throws {
+    func render(_ name: String, tab: AppTab) throws {
         for (lang, scheme) in [(Lang.ar, ColorScheme.light), (.ar, .dark), (.en, .light)] {
             let view = AppShell(tab: tab)
                 .padding(.top, 54) // status-bar inset, which real devices supply
@@ -28,7 +28,7 @@ struct SnapshotTests {
             NSApplication.shared.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
             let image = try #require(renderer.nsImage)
             let rep = try #require(NSBitmapImageRep(data: try #require(image.tiffRepresentation)))
-            let png = try #require(rep.representation(using: .png, properties: [:]))
+            let png = try #require(rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:]))
             try png.write(to: Self.outDir.appendingPathComponent("\(name)-\(lang.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
         }
     }

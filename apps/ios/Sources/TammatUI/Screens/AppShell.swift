@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Root of the driver app: canvas, current tab, tab bar.
 public struct AppShell: View {
-    @State private var tab: Tab
-    public init(tab: Tab = .home) { _tab = State(initialValue: tab) }
+    @State private var tab: AppTab
+    public init(tab: AppTab = .home) { _tab = State(initialValue: tab) }
 
     public var body: some View {
         VStack(spacing: 0) {

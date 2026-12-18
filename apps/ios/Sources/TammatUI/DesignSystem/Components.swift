@@ -173,14 +173,14 @@ public struct TopBar<Trailing: View>: View {
     }
 }
 
-// MARK: Tab bar
+// MARK: AppTab bar
 
-public enum Tab: Int, CaseIterable, Sendable { case home, cases, capture, settings }
+public enum AppTab: Int, CaseIterable, Sendable { case home, cases, capture, settings }
 
 public struct TabBar: View {
-    @Binding var tab: Tab
+    @Binding var tab: AppTab
     @Environment(\.tammatLang) private var lang
-    private func item(_ t: Tab) -> (String, Phrase) {
+    private func item(_ t: AppTab) -> (String, Phrase) {
         switch t {
         case .home: ("house", Copy.tabHome)
         case .cases: ("shield.lefthalf.filled", Copy.tabCases)
@@ -190,7 +190,7 @@ public struct TabBar: View {
     }
     public var body: some View {
         HStack {
-            ForEach(Tab.allCases, id: \.self) { t in
+            ForEach(AppTab.allCases, id: \.self) { t in
                 let (icon, label) = item(t)
                 Button { tab = t } label: {
                     Image(systemName: icon)
