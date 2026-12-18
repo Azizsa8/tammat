@@ -22,11 +22,10 @@ public struct HomeView: View {
                         VStack(alignment: .leading, spacing: TSpace.s) {
                             T(Copy.activeCase).font(TFont.headline).foregroundStyle(TColor.ink)
                                 .lineLimit(1).minimumScaleFactor(0.85)
-                            HStack(spacing: TSpace.xs) {
-                                Tag(text: Copy.underReview, fg: TColor.ink, bg: TColor.warningSoft)
-                                T(Copy.updatedAgo).font(TFont.micro).foregroundStyle(TColor.inkTertiary)
-                                    .lineLimit(1).minimumScaleFactor(0.8)
-                            }
+                            Tag(text: Copy.underReview, fg: TColor.ink, bg: TColor.warningSoft)
+                                .fixedSize()
+                            T(Copy.updatedAgo).font(TFont.micro).foregroundStyle(TColor.inkTertiary)
+                                .lineLimit(1).minimumScaleFactor(0.8)
                             StepBar(total: 9, done: 4)
                             HStack(alignment: .firstTextBaseline) {
                                 Text("4").font(TFont.display).foregroundStyle(TColor.ink)

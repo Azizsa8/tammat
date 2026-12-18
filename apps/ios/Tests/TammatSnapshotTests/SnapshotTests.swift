@@ -15,12 +15,12 @@ struct SnapshotTests {
         return url
     }()
 
-    func render(_ name: String, tab: AppTab) throws {
+    func render(_ name: String, tab: AppTab, height: CGFloat = 844) throws {
         for (lang, scheme) in [(Lang.ar, ColorScheme.light), (.ar, .dark), (.en, .light)] {
             let view = AppShell(tab: tab)
                 .padding(.top, 54) // status-bar inset, which real devices supply
                 .background(TColor.canvas)
-                .frame(width: 390, height: 844)
+                .frame(width: 390, height: height)
                 .tammatLanguage(lang)
                 .environment(\.colorScheme, scheme)
                 .environment(\.tammatSnapshotMode, true)
@@ -35,7 +35,7 @@ struct SnapshotTests {
         }
     }
 
-    @Test func home() throws { try render("01-home", tab: .home) }
+    @Test func home() throws { try render("01-home", tab: .home, height: 1000) }
     @Test func timeline() throws { try render("02-case", tab: .cases) }
     @Test func coverage() throws { try render("03-coverage", tab: .capture) }
     @Test func settings() throws { try render("04-settings", tab: .settings) }
