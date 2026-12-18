@@ -2,23 +2,29 @@ name: iOS
 
 on:
   push:
-    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+    paths: ["apps/ios/**", "packages/design-tokens/**", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+    paths: ["apps/ios/**", "packages/design-tokens/**", ".github/workflows/ios.yml"]
 
 jobs:
-  core-tests:
-    name: TammatCore tests (macOS)
+  tests:
+    name: Tests + screen snapshots (macOS)
     runs-on: macos-latest
-    defaults: { run: { working-directory: apps/ios } }
     steps:
       - uses: actions/checkout@v4
-      - run: swift --version
-      - run: swift test
+      - name: Tokens are up to date
+        run: node packages/design-tokens/generate.mjs && git diff --exit-code
+      - name: swift test
+        working-directory: apps/ios
+        env: { SNAPSHOT_DIR: "${{ github.workspace }}/snapshots" }
+        run: swift test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screen-snapshots, path: snapshots, if-no-files-found: warn }
   ios-build:
     name: App builds for iPhone
     runs-on: macos-latest
     defaults: { run: { working-directory: apps/ios } }
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -scheme Tammat -destination 'generic/platform=iOS' -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -20
+      - run: set -o pipefail && xcodebuild -scheme Tammat -destination 'generic/platform=iOS' -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build | tail -30
