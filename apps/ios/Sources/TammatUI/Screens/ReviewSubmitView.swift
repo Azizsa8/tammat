@@ -88,9 +88,11 @@ public struct ReviewView: View {
     private var summary: some View {
         TCard {
             HStack(spacing: TSpace.l) {
+                // Side pins sit just outside the body; pad so their halos stay inside the card.
                 CarCoverageDiagram(statuses: model.coverage)
-                    .frame(width: 96, height: 209)
-                    .padding(.vertical, TSpace.xs)
+                    .frame(width: 92, height: 200)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, TSpace.s)
                 VStack(alignment: .leading, spacing: TSpace.s) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(verbatim: "\(model.session.capturedCount)")
@@ -289,6 +291,7 @@ private struct NextStepRow: View {
             VStack(spacing: 0) {
                 ZStack {
                     Circle().fill(state == .done ? TColor.success : (state == .current ? TColor.ink : TColor.surfaceSunken))
+                        .overlay(Circle().stroke(state == .pending ? TColor.line : .clear, lineWidth: 1.5))
                         .frame(width: 22, height: 22)
                     if state == .done {
                         Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
@@ -336,7 +339,7 @@ private struct PhotoTile: View {
             }
             .overlay(alignment: .bottomLeading) {
                 T(target.phrase).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .background(.black.opacity(0.45), in: Capsule())
                     .padding(6)

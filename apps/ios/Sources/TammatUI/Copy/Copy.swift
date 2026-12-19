@@ -174,7 +174,7 @@ public enum Copy {
     static let skippedSection = Phrase(ar: "صور متخطاة", en: "Skipped photos")
     static let skippedNote = Phrase(ar: "يرى المقيّم السبب بجانب كل صورة.", en: "The assessor sees the reason next to each one.")
     static let retake = Phrase(ar: "إعادة", en: "Retake")
-    static let stillNeeded = Phrase(ar: "صور مطلوبة لم تُلتقط بعد", en: "Required photos not taken yet")
+    static let stillNeeded = Phrase(ar: "صور مطلوبة لم تُلتقط بعد", en: "required photos not taken yet")
     static let continueCapture = Phrase(ar: "أكمل التصوير", en: "Continue taking photos")
     static let fingerprintTitle = Phrase(ar: "البصمة الرقمية للأدلة", en: "Evidence fingerprint")
     static let fingerprintBody = Phrase(ar: "أي تعديل على صورة بعد الإرسال يغيّر هذه البصمة.", en: "Changing any photo after submitting changes this fingerprint.")
