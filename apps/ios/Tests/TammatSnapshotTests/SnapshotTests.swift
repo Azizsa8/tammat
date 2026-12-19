@@ -66,5 +66,31 @@ struct SnapshotTests {
         let blurry = FrameQuality(meanLuma: 30, sharpness: 12, light: .tooDark, isSharp: false)
         try render("09-capture-blocked", background: .black) { CaptureView(model: CaptureModel(), previewQuality: blurry) }
     }
+
+    static func reviewModel(complete: Bool, confirmed: Bool) -> CaptureModel {
+        var session = CaptureSession()
+        var items: [EvidenceItem] = []
+        let shots: [ShotTarget] = complete ? ShotTarget.allCases.filter(\.isRequired) : [.front, .frontRight, .right, .rearRight]
+        for t in shots {
+            if complete && (t == .rearLeft || t == .scene) { session.skip(t, reason: t == .scene ? .unsafe : .blocked); continue }
+            let item = EvidenceItem(id: t.rawValue, kind: .photo, data: Data(t.rawValue.utf8), capturedAt: Date(timeIntervalSince1970: 0))
+            items.append(item)
+            session.record(t, evidenceID: item.id, damage: t == .frontRight || t == .damageCloseUp)
+        }
+        let m = CaptureModel(caseID: "snapshot-case", session: session, items: items)
+        m.confirmed = confirmed
+        return m
+    }
+
+    @Test func reviewReady() throws {
+        try render("10-review-ready", height: 1500) { ReviewView(model: Self.reviewModel(complete: true, confirmed: true)) }
+    }
+    @Test func reviewBlocked() throws {
+        try render("11-review-blocked", height: 1100) { ReviewView(model: Self.reviewModel(complete: false, confirmed: false)) }
+    }
+    @Test func submitted() throws {
+        let done = try Self.reviewModel(complete: true, confirmed: true).submit()
+        try render("12-submitted") { SubmittedView(submitted: done) }
+    }
 }
 #endif

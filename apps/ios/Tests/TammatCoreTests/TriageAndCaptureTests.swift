@@ -124,3 +124,61 @@ struct FrameQualityTests {
         #expect(!FrameQuality.assess(luma: ramp, width: Self.n, height: Self.n).isSharp)
     }
 }
+
+@Suite("Submission")
+struct SubmissionTests {
+    static func item(_ id: String) -> EvidenceItem {
+        EvidenceItem(id: id, kind: .photo, data: Data(id.utf8), capturedAt: Date(timeIntervalSince1970: 0))
+    }
+
+    @Test func listsEveryBlockerInOrder() {
+        let s = CaptureSession(plan: [.front, .plate])
+        #expect(Submission.blockers(session: s, confirmed: false) == [.shotsPending([.front, .plate]), .noPhotos, .notConfirmed])
+    }
+
+    @Test func optionalShotsNeverBlock() {
+        var s = CaptureSession(plan: [.front, .roof])
+        s.record(.front, evidenceID: "a")
+        #expect(Submission.blockers(session: s, confirmed: true).isEmpty)
+    }
+
+    @Test func allSkippedStillNeedsOnePhoto() {
+        var s = CaptureSession(plan: [.front])
+        s.skip(.front, reason: .unsafe)
+        #expect(Submission.blockers(session: s, confirmed: true) == [.noPhotos])
+    }
+
+    @Test func submitFreezesEvidenceAndMovesState() throws {
+        var s = CaptureSession(plan: [.front, .plate])
+        s.record(.front, evidenceID: "a")
+        s.skip(.plate, reason: .blocked)
+        let done = try Submission.submit(caseID: "c1", session: s, items: [Self.item("a")], confirmed: true)
+        #expect(done.state == .submitted)
+        #expect(done.manifest.isIntact)
+        #expect(done.skipped == [.plate: .blocked])
+        #expect(done.reference.hasPrefix("TM-") && done.reference.count == 11)
+    }
+
+    @Test func referenceChangesWhenEvidenceChanges() throws {
+        var s = CaptureSession(plan: [.front])
+        s.record(.front, evidenceID: "a")
+        let one = try Submission.submit(caseID: "c1", session: s, items: [Self.item("a")], confirmed: true)
+        let two = try Submission.submit(caseID: "c1", session: s, items: [Self.item("a"), Self.item("b")], confirmed: true)
+        #expect(one.reference != two.reference)
+    }
+
+    @Test func refusesWhenBlocked() {
+        let s = CaptureSession(plan: [.front])
+        #expect(throws: SubmissionError.self) {
+            try Submission.submit(caseID: "c1", session: s, items: [], confirmed: true)
+        }
+    }
+
+    @Test func refusesWhenAPhotoIsMissingFromThePhone() {
+        var s = CaptureSession(plan: [.front])
+        s.record(.front, evidenceID: "gone")
+        #expect(throws: SubmissionError.missingEvidence(evidenceID: "gone")) {
+            try Submission.submit(caseID: "c1", session: s, items: [], confirmed: true)
+        }
+    }
+}

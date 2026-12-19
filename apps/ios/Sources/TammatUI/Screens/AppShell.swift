@@ -3,13 +3,19 @@ import TammatCore
 
 /// Root of the driver app: canvas, current tab, tab bar, and the accident-report flow on top.
 public struct AppShell: View {
-    enum ReportStep: Identifiable { case triage, capture; var id: Self { self } }
+    /// The report flow, in order. One full-screen cover hosts all of it, so steps change without re-presenting.
+    enum ReportStep: Equatable { case triage, capture, review, submitted(SubmittedCase) }
 
     @State private var tab: AppTab
     @State private var report: ReportStep?
-    @StateObject private var capture = CaptureModel()
+    /// Held in @State so a finished report can be replaced with a fresh one.
+    @State private var capture = CaptureModel()
 
     public init(tab: AppTab = .home) { _tab = State(initialValue: tab) }
+
+    private var presenting: Binding<Bool> {
+        Binding(get: { report != nil }, set: { if !$0 { report = nil } })
+    }
 
     public var body: some View {
         VStack(spacing: 0) {
@@ -27,18 +33,31 @@ public struct AppShell: View {
         }
         .background(TColor.canvas.ignoresSafeArea())
         #if os(iOS)
-        .fullScreenCover(item: $report) { step in flow(step) }
+        .fullScreenCover(isPresented: presenting) { flow }
         #else
-        .sheet(item: $report) { step in flow(step) }
+        .sheet(isPresented: presenting) { flow }
         #endif
     }
 
-    @ViewBuilder private func flow(_ step: ReportStep) -> some View {
-        switch step {
-        case .triage:
-            SafetyTriageView(onClose: { report = nil }, onStartCapture: { report = .capture })
-        case .capture:
-            CaptureView(model: capture, onClose: { report = nil })
+    @ViewBuilder private var flow: some View {
+        Group {
+            switch report {
+            case .triage, .none:
+                SafetyTriageView(onClose: { report = nil }, onStartCapture: { go(.capture) })
+            case .capture:
+                CaptureView(model: capture, onClose: { report = nil }, onReview: { go(.review) })
+            case .review:
+                ReviewView(model: capture, onBack: { go(.capture) }, onSubmitted: { go(.submitted($0)) })
+            case .submitted(let done):
+                SubmittedView(submitted: done) {
+                    report = nil
+                    capture = CaptureModel()
+                    tab = .cases
+                }
+            }
         }
+        .transition(.opacity)
     }
+
+    private func go(_ step: ReportStep) { withAnimation(.snappy) { report = step } }
 }

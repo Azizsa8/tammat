@@ -39,17 +39,44 @@ extension ShotTarget {
 
 /// Screen state, shared by the live camera and by previews/snapshots.
 public final class CaptureModel: ObservableObject {
+    /// Local draft ID until the server issues one. Lives only on the phone.
+    public let caseID: String
     @Published public var session: CaptureSession
+    /// Every photo saved for this report, retakes included, by evidence ID.
+    @Published public private(set) var items: [String: EvidenceItem] = [:]
+    /// Image bytes for thumbnails, by evidence ID. Already on disk; this is a display cache.
+    @Published public private(set) var photos: [String: Data] = [:]
     @Published public var lastPhoto: Data?
     @Published public var askSkipReason = false
+    @Published public var confirmed = false
     @Published var flashOn = false
 
-    public init(session: CaptureSession = CaptureSession()) { self.session = session }
+    public init(caseID: String = UUID().uuidString, session: CaptureSession = CaptureSession(),
+                items: [EvidenceItem] = [], photos: [String: Data] = [:]) {
+        self.caseID = caseID
+        self.session = session
+        self.items = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        self.photos = photos
+    }
 
     func didCapture(_ data: Data) {
         guard let target = session.next, let item = EvidenceStore.save(data, target: target) else { return }
         lastPhoto = data
+        items[item.id] = item
+        photos[item.id] = data
         withAnimation(.snappy) { session.record(target, evidenceID: item.id) }
+    }
+
+    /// Reopens a shot for a retake. The earlier photo stays in `items`, so it is still in the manifest.
+    public func retake(_ target: ShotTarget) {
+        withAnimation(.snappy) { session.reopen(target) }
+        confirmed = false
+    }
+
+    public var blockers: [SubmissionBlocker] { Submission.blockers(session: session, confirmed: confirmed) }
+
+    public func submit() throws -> SubmittedCase {
+        try Submission.submit(caseID: caseID, session: session, items: Array(items.values), confirmed: confirmed)
     }
 
     func skip(_ reason: SkipReason) {
@@ -77,15 +104,18 @@ public struct CaptureView: View {
     /// Injected for previews and CI snapshots, where there is no camera.
     private let previewQuality: FrameQuality?
     private let onClose: () -> Void
+    private let onReview: () -> Void
     @Environment(\.tammatLang) private var lang
     #if os(iOS)
     @StateObject private var camera = CameraController()
     #endif
 
-    public init(model: CaptureModel, previewQuality: FrameQuality? = nil, onClose: @escaping () -> Void = {}) {
+    public init(model: CaptureModel, previewQuality: FrameQuality? = nil,
+                onClose: @escaping () -> Void = {}, onReview: @escaping () -> Void = {}) {
         self.model = model
         self.previewQuality = previewQuality
         self.onClose = onClose
+        self.onReview = onReview
     }
 
     private var quality: FrameQuality? {
@@ -193,14 +223,29 @@ public struct CaptureView: View {
                 #endif
             }
 
-            Button { model.askSkipReason = true } label: {
-                T(Copy.skip).font(TFont.body.weight(.medium)).foregroundStyle(.white)
-                    .padding(.horizontal, TSpace.m).frame(height: 40)
-                    .background(.black.opacity(0.35), in: Capsule())
+            Group {
+                if model.session.isComplete {
+                    // Every required shot is resolved: the way forward is review, optional shots stay open.
+                    Button(action: onReview) {
+                        HStack(spacing: 6) {
+                            T(Copy.review).font(TFont.body.weight(.semibold))
+                            Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold))
+                        }
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, TSpace.m).frame(height: 40)
+                        .background(Color.white, in: Capsule())
+                    }
+                } else {
+                    Button { model.askSkipReason = true } label: {
+                        T(Copy.skip).font(TFont.body.weight(.medium)).foregroundStyle(.white)
+                            .padding(.horizontal, TSpace.m).frame(height: 40)
+                            .background(.black.opacity(0.35), in: Capsule())
+                    }
+                    .disabled(model.session.next == nil)
+                }
             }
             .buttonStyle(PressStyle())
             .frame(maxWidth: .infinity, alignment: .trailing)
-            .disabled(model.session.next == nil)
         }
     }
 }
