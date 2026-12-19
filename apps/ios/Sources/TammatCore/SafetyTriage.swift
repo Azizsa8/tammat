@@ -69,8 +69,9 @@ public enum SafetyTriage {
         }
 
         actions.append(.hazardLights)
-        if traffic { actions.append(.stayAwayFromTraffic) }
+        // Clear the lane first, then get people out of harm's way.
         if traffic && movable { actions.append(.moveToShoulder) }
+        if traffic { actions.append(.stayAwayFromTraffic) }
         if traffic && !movable { services.append(.traffic) }
         return TriageOutcome(isEmergency: false, actions: actions, services: services, captureAllowedAfterConfirm: true)
     }

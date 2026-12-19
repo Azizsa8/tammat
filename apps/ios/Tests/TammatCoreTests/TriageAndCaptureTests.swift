@@ -41,7 +41,7 @@ struct SafetyTriageTests {
     @Test func movableCarsInTrafficMoveToShoulder() {
         let o = SafetyTriage.outcome([.injury: .no, .fire: .no, .inTraffic: .yes, .carsMovable: .yes])
         #expect(!o.isEmergency)
-        #expect(o.actions == [.hazardLights, .stayAwayFromTraffic, .moveToShoulder])
+        #expect(o.actions == [.hazardLights, .moveToShoulder, .stayAwayFromTraffic])
         #expect(o.services.isEmpty)
     }
 
