@@ -121,7 +121,7 @@ public enum Copy {
     static let emergencyBody = Phrase(ar: "التوثيق ينتظر. بلاغك محفوظ ويمكنك إكماله لاحقًا.", en: "The photos can wait. Your report is saved and you can finish it later.")
     static let safeTitle = Phrase(ar: "قبل التصوير", en: "Before you take photos")
     static let safeBody = Phrase(ar: "نفّذ هذه الخطوات أولًا، ثم ابدأ التوثيق.", en: "Do these first, then start documenting.")
-    static let iAmSafeContinue = Phrase(ar: "أنا في مكان آمن، ابدأ التوثيق", en: "I'm somewhere safe, start documenting")
+    static let iAmSafeContinue = Phrase(ar: "أنا في مكان آمن، ابدأ التوثيق", en: "I'm safe, start documenting")
     static let continueLater = Phrase(ar: "أنا بأمان، أكمل التوثيق", en: "I'm safe now, continue documenting")
     static let ambulance = Phrase(ar: "الهلال الأحمر 997", en: "Red Crescent 997")
     static let civilDefense = Phrase(ar: "الدفاع المدني 998", en: "Civil Defense 998")

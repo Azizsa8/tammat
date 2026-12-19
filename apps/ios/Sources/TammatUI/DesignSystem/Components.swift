@@ -69,8 +69,9 @@ public struct PrimaryButton: View {
         Button(action: action) {
             HStack(spacing: TSpace.xs) {
                 if let icon { Image(systemName: icon).font(.system(size: 17, weight: .semibold)) }
-                T(title).font(TFont.headline)
+                T(title).font(TFont.headline).lineLimit(1).minimumScaleFactor(0.8)
             }
+            .padding(.horizontal, TSpace.l)
             .foregroundStyle(tone == .danger ? Color.white : TColor.onAction)
             .frame(maxWidth: .infinity, minHeight: TSize.primaryButton)
             .background(fill, in: Capsule())
