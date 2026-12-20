@@ -108,7 +108,7 @@
   ];
   const partById = Object.fromEntries(PARTS.map((p) => [p.id, p]));
   const SUPPLIERS = ["وكيل الماركة المعتمد", "مورد قطع تجارية", "سوق التشليح", "Authorised dealer", "Aftermarket supplier", "Salvage yard"];
-  const ROAD = { highway: ["طريق سريع", "Highway"], urban: ["داخل المدينة", "City street"], city: ["داخل المدينة", "City street"], intersection: ["تقاطع", "Intersection"], parking: ["موقف", "Car park"], rural: ["طريق خارجي", "Rural road"] };
+  const ROAD = { highway: ["طريق سريع", "Highway"], urban: ["داخل المدينة", "City street"], city: ["داخل المدينة", "City street"], intersection: ["تقاطع", "Intersection"], parking: ["موقف", "Car park"], roundabout: ["دوّار", "Roundabout"], rural: ["طريق خارجي", "Rural road"] };
   const FLOW = ["new", "arrived", "evaluating", "awaiting_parts", "quoted", "report_issued", "closed"];
 
   /* ---------- api ---------- */

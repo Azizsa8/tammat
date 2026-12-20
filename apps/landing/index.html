@@ -36,6 +36,7 @@
         <a href="#apps" data-ar="المنظومة" data-en="Ecosystem"></a>
         <a href="#voice" data-ar="المساعد الصوتي" data-en="Voice guide"></a>
         <a href="#journey" data-ar="رحلة البلاغ" data-en="The journey"></a>
+        <a href="#try" data-ar="جرّبه" data-en="Try it"></a>
       </nav>
     </div>
     <div class="pill pill-side">
@@ -172,6 +173,30 @@
               <li data-beats="10-10"><b data-ar="انت اللي ترسل" data-en="You press send"></b><span data-ar="يفتح لك المراجعة وانت ترسل بنفسك. ما يحدد المسؤولية، القرار يصدر من نجم." data-en="It opens the review and you send it yourself. It never decides fault: Najm issues the decision."></span></li>
             </ul>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6b. try it: the driver app itself, running in the page and sending to the evaluation centre -->
+    <section class="try" id="try">
+      <div class="wrap try-grid">
+        <div class="try-copy">
+          <span class="kicker reveal" data-ar="جرّبه الحين" data-en="Try it now"></span>
+          <h2 class="reveal" data-ar="التطبيق نفسه، يشتغل هنا في المتصفح." data-en="The real app, running right here in your browser."></h2>
+          <p class="reveal" data-ar="ارفع بلاغ تجريبي من هالشاشة. أول ما ترسله يوصل لمركز التقييم، ويظهر عند المقيّم في نفس اللحظة مع صوره وبصماتها." data-en="File a demo report from this screen. The moment you send it, it reaches the evaluation centre and shows up for the evaluator with its photos and their fingerprints."></p>
+          <ol class="try-steps">
+            <li class="reveal"><b class="num">1</b><span data-ar="جاوب أسئلة السلامة" data-en="Answer the safety questions"></span></li>
+            <li class="reveal"><b class="num">2</b><span data-ar="صوّر السيارة بالكاميرا أو ارفع صور من جهازك" data-en="Photograph the car, or upload photos from your device"></span></li>
+            <li class="reveal"><b class="num">3</b><span data-ar="عبّ التفاصيل وأرسل" data-en="Fill in the details and send"></span></li>
+          </ol>
+          <div class="try-actions reveal">
+            <a class="btn-solid" href="app/" target="_blank" rel="noopener"><span data-ar="افتحه بملء الشاشة" data-en="Open full screen"></span></a>
+            <button class="btn-ghost" type="button" id="tryReload"><span data-ar="ابدأ من جديد" data-en="Start over"></span></button>
+          </div>
+          <p class="try-note" data-ar="بلاغ تجريبي: يوصل لمركز التقييم فقط، ما يوصل لنجم ولا لشركة التأمين. لا تكتب بيانات حقيقية." data-en="Demo report: it reaches the evaluation centre only, never Najm or an insurer. Don't enter real personal details."></p>
+        </div>
+        <div class="tphone reveal">
+          <iframe id="tryFrame" title="Tammat driver app" src="app/" loading="lazy" allow="camera; geolocation; clipboard-write"></iframe>
         </div>
       </div>
     </section>

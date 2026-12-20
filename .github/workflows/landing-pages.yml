@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/landing/**"
+      - "apps/web-preview/**"
       - ".github/workflows/landing-pages.yml"
   workflow_dispatch:
 
@@ -26,8 +27,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # The landing at the root, the browser version of the driver app at /app/.
+      - name: Assemble site
+        run: |
+          mkdir -p _site/app
+          cp -r apps/landing/. _site/
+          cp -r apps/web-preview/. _site/app/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/landing
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4

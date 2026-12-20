@@ -89,6 +89,13 @@
   function splitWords(el, text) {
     el.innerHTML = text.split(" ").map((w, i) => `<span class="w" style="--i:${i}"><span>${w}</span></span> `).join("");
   }
+  // "Start over" clears the demo app's saved data (same origin) and reloads it.
+  const tryBtn = document.getElementById("tryReload");
+  if (tryBtn) tryBtn.addEventListener("click", () => {
+    const f = document.getElementById("tryFrame");
+    try { Object.keys(localStorage).filter((k) => k.startsWith("tm.")).forEach((k) => localStorage.removeItem(k)); } catch (e) {}
+    if (f) f.src = "app/?" + Date.now();
+  });
   function applyLang() {
     const html = document.documentElement;
     html.lang = lang; html.dir = lang === "ar" ? "rtl" : "ltr";

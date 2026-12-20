@@ -329,9 +329,27 @@ async function statics(req, res, pathname) {
   }
 }
 
+// The browser version of the driver app (tammat.wasm.ink/app/) sends reports from another
+// origin. Only the driver upload calls are opened to it, and never with cookies, so the
+// evaluator's own session stays same-site.
+const DRIVER_ORIGINS = new Set(["https://tammat.wasm.ink", "https://azizsa8.github.io", "http://localhost:5180", "http://127.0.0.1:5180"]);
+function driverCors(req, res) {
+  const o = req.headers.origin;
+  if (!o || !DRIVER_ORIGINS.has(o)) return;
+  res.setHeader("Access-Control-Allow-Origin", o);
+  res.setHeader("Vary", "Origin");
+}
+
 await loadAll();
 http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://x");
+  if (pathname.startsWith("/api/cases") && ["POST", "PUT", "OPTIONS"].includes(req.method)) {
+    driverCors(req, res);
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, { "Access-Control-Allow-Methods": "POST, PUT", "Access-Control-Allow-Headers": "Content-Type, X-Upload-Token", "Access-Control-Max-Age": "600" });
+      return res.end();
+    }
+  }
   try {
     if (pathname.startsWith("/api/")) return await api(req, res, pathname.split("/"));
     return await statics(req, res, pathname);

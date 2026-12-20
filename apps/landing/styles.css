@@ -315,3 +315,17 @@ html[dir="ltr"] .tab .p i { transform-origin: left; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal, .split .w > span { opacity: 1; transform: none; }
 }
+
+/* try it: the live driver app in a phone frame */
+.try { padding: clamp(80px, 12vw, 160px) 0; background: radial-gradient(ellipse 60% 70% at 75% 50%, rgba(47,191,113,.14), transparent 70%), var(--navy); }
+.try-grid { display: grid; grid-template-columns: 1fr auto; gap: clamp(32px, 6vw, 100px); align-items: center; }
+.try h2 { font-size: clamp(28px, 3.4vw, 46px); line-height: 1.25; margin-bottom: 18px; }
+.try-copy > p { color: rgba(255,255,255,.78); font-size: clamp(16px, 1.3vw, 19px); max-width: 560px; }
+.try-steps { list-style: none; display: grid; gap: 12px; margin: 28px 0 32px; }
+.try-steps li { display: flex; align-items: center; gap: 14px; font-size: 16px; }
+.try-steps b { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: rgba(47,191,113,.16); color: var(--mint); font-size: 15px; }
+.try-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.try-note { margin-top: 20px; font-size: 13.5px; color: rgba(255,255,255,.6); max-width: 520px; }
+.tphone { width: min(360px, 86vw); height: min(760px, 86svh); border-radius: 48px; padding: 10px; background: linear-gradient(145deg, #2b302e, #0b0d0c); box-shadow: 0 50px 100px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.1) inset, 0 0 80px rgba(47,191,113,.18); }
+.tphone iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 38px; background: #eef0f3; }
+@media (max-width: 900px) { .try-grid { grid-template-columns: 1fr; justify-items: center; } .try-copy { width: 100%; } }
