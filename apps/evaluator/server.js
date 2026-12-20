@@ -20,7 +20,6 @@ const PORT = Number(process.env.PORT || 8080);
 const DATA = process.env.DATA_DIR || path.join(ROOT, "data");
 const PUBLIC = path.join(ROOT, "public");
 const EVAL_CODE = process.env.EVAL_CODE || "";
-const SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const MAX_JSON = 1_000_000;
 const MAX_PHOTO = 12_000_000;
 const ID_RE = /^[A-Za-z0-9_-]{4,80}$/;
@@ -63,13 +62,36 @@ function broadcast(type, payload) {
 setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 25_000);
 
 // ---------- helpers ----------
-const sign = (v) => crypto.createHmac("sha256", SECRET).update(v).digest("hex");
+const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
+const sameHex = (a, b) => typeof a === "string" && typeof b === "string" && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+// Evaluator sessions: random, server-side, 12 h, ended on sign-out. Stored as hashes.
+const SESSION_MS = 12 * 3600 * 1000;
+const sessions = new Map();
+function sessionToken(req) { return /(?:^|;\s*)tm_eval=([a-f0-9]{64})/.exec(req.headers.cookie || "")?.[1] || null; }
 function authed(req) {
-  const m = /(?:^|;\s*)tm_eval=([a-f0-9]{64})/.exec(req.headers.cookie || "");
-  if (!m) return false;
-  const want = Buffer.from(sign("evaluator"));
-  const got = Buffer.from(m[1]);
-  return got.length === want.length && crypto.timingSafeEqual(got, want);
+  const tok = sessionToken(req);
+  if (!tok) return false;
+  const exp = sessions.get(sha256(tok));
+  if (!exp || exp < Date.now()) { if (exp) sessions.delete(sha256(tok)); return false; }
+  return true;
+}
+setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v < n) sessions.delete(k); }, 600_000);
+
+// Sign-in attempts: 10 per address per 15 minutes.
+const attempts = new Map();
+function tooMany(req) {
+  const ip = req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?";
+  const now = Date.now(), a = (attempts.get(ip) || []).filter((t) => now - t < 900_000);
+  a.push(now); attempts.set(ip, a);
+  return a.length > 10;
+}
+
+// Each case is owned by the phone that created it: it sends a random upload secret with
+// the first report, the server keeps its hash, and every later write must present it.
+function uploadOk(req, c) {
+  const tok = req.headers["x-upload-token"];
+  return typeof tok === "string" && tok.length >= 32 && sameHex(sha256(tok), c.uploadTokenHash || "");
 }
 function send(res, code, body, headers = {}) {
   const isBuf = Buffer.isBuffer(body);
@@ -106,6 +128,15 @@ function summary(c) {
   };
 }
 
+// On a re-sent report, photos already received keep their received hash and check result.
+function mergeShots(prev = [], next = []) {
+  return next.map((n) => {
+    const p = prev.find((x) => x.id === n.id);
+    return p && p.photo ? { ...n, photo: true, receivedSha256: p.receivedSha256, verified: !!n.sha256 && n.sha256 === p.receivedSha256 } : n;
+  });
+}
+const publicCase = ({ uploadTokenHash, ...c }) => c;
+
 // Builds the stored case from what the driver app sends. Unknown fields are dropped.
 function normaliseSubmission(b, existing) {
   const shots = Array.isArray(b.shots) ? b.shots.slice(0, 30).map((s) => ({
@@ -138,13 +169,19 @@ async function api(req, res, parts) {
   if (resource === "health") return send(res, 200, { ok: true, cases: cache.size, live: clients.size });
 
   if (resource === "session" && m === "POST") {
+    if (tooMany(req)) return send(res, 429, { error: "too many attempts, wait 15 minutes" });
     const { code } = await readJson(req);
     const ok = EVAL_CODE && typeof code === "string" && code.length === EVAL_CODE.length &&
       crypto.timingSafeEqual(Buffer.from(code), Buffer.from(EVAL_CODE));
     if (!ok) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
-    return send(res, 200, { ok: true }, { "Set-Cookie": `tm_eval=${sign("evaluator")}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` });
+    const tok = crypto.randomBytes(32).toString("hex");
+    sessions.set(sha256(tok), Date.now() + SESSION_MS);
+    return send(res, 200, { ok: true }, { "Set-Cookie": `tm_eval=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` });
   }
-  if (resource === "session" && m === "DELETE") return send(res, 200, { ok: true }, { "Set-Cookie": "tm_eval=; Path=/; Max-Age=0" });
+  if (resource === "session" && m === "DELETE") {
+    const tok = sessionToken(req); if (tok) sessions.delete(sha256(tok));
+    return send(res, 200, { ok: true }, { "Set-Cookie": "tm_eval=; Path=/; Max-Age=0" });
+  }
 
   if (resource !== "cases" && resource !== "stream") return send(res, 404, { error: "not found" });
   if (id && !ID_RE.test(id)) return send(res, 400, { error: "bad id" });
@@ -153,13 +190,16 @@ async function api(req, res, parts) {
   if (resource === "cases" && m === "POST" && !id) {
     const b = await readJson(req);
     if (!b || !ID_RE.test(b.id || "")) return send(res, 400, { error: "bad id" });
+    const tok = req.headers["x-upload-token"];
+    if (typeof tok !== "string" || tok.length < 32 || tok.length > 128) return send(res, 401, { error: "upload token required" });
     const c = await withLock(b.id, async () => {
       const prev = cache.get(b.id);
+      if (prev && !uploadOk(req, prev)) throw Object.assign(new Error("not your case"), { code: 403 });
       const base = normaliseSubmission(b, prev);
       const t = nowIso();
       const next = prev
-        ? { ...prev, ...base, status: prev.status, evaluation: prev.evaluation, messages: prev.messages, timeline: prev.timeline, receivedAt: prev.receivedAt, updatedAt: t }
-        : { ...base, status: "new", receivedAt: t, updatedAt: t, evaluation: {}, messages: [], timeline: [{ at: t, event: "received", by: "driver" }] };
+        ? { ...prev, ...base, shots: mergeShots(prev.shots, base.shots), uploadTokenHash: prev.uploadTokenHash, status: prev.status, evaluation: prev.evaluation, messages: prev.messages, timeline: prev.timeline, arrival: prev.arrival, receivedAt: prev.receivedAt, updatedAt: t }
+        : { ...base, uploadTokenHash: sha256(tok), status: "new", receivedAt: t, updatedAt: t, evaluation: {}, messages: [], timeline: [{ at: t, event: "received", by: "driver" }] };
       await save(next);
       return next;
     });
@@ -169,6 +209,10 @@ async function api(req, res, parts) {
   if (resource === "cases" && sub === "photos" && m === "PUT") {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(shot || "")) return send(res, 400, { error: "bad shot" });
     if (!cache.has(id)) return send(res, 404, { error: "unknown case" });
+    if (!uploadOk(req, cache.get(id))) return send(res, 403, { error: "not your case" });
+    const known = cache.get(id).shots.find((x) => x.id === shot);
+    if (!known || known.status !== "captured") return send(res, 409, { error: "shot not in the report" });
+    if (known.photo && known.verified) return send(res, 409, { error: "photo already received and verified" });
     const buf = await readBody(req, MAX_PHOTO);
     if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 415, { error: "jpeg only" });
     const sha = crypto.createHash("sha256").update(buf).digest("hex");
@@ -176,9 +220,8 @@ async function api(req, res, parts) {
       const cur = cache.get(id);
       await fsp.mkdir(path.join(caseDir(id), "photos"), { recursive: true });
       await fsp.writeFile(path.join(caseDir(id), "photos", `${shot}.jpg`), buf);
-      let s = cur.shots.find((x) => x.id === shot);
-      if (!s) { s = { id: shot, index: cur.shots.length + 1, status: "captured", damage: false, sha256: "" }; cur.shots.push(s); }
-      s.photo = true; s.receivedSha256 = sha; s.verified = !s.sha256 || s.sha256 === sha;
+      const s = cur.shots.find((x) => x.id === shot);
+      s.photo = true; s.receivedSha256 = sha; s.verified = !!s.sha256 && s.sha256 === sha;
       cur.updatedAt = nowIso();
       await save(cur);
       return cur;
@@ -204,7 +247,7 @@ async function api(req, res, parts) {
   const c = cache.get(id);
   if (!c) return send(res, 404, { error: "unknown case" });
 
-  if (!sub && m === "GET") return send(res, 200, c);
+  if (!sub && m === "GET") return send(res, 200, publicCase(c));
   if (sub === "photos" && m === "GET") {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(shot || "")) return send(res, 400, { error: "bad shot" });
     try {
@@ -237,7 +280,7 @@ async function api(req, res, parts) {
       return cur;
     });
     broadcast("update", { id, summary: summary(next), by: str(b.clientId, 40) });
-    return send(res, 200, next);
+    return send(res, 200, publicCase(next));
   }
   if (sub === "messages" && m === "POST") {
     const b = await readJson(req);
@@ -252,7 +295,7 @@ async function api(req, res, parts) {
       return cur;
     });
     broadcast("update", { id, summary: summary(next), by: str(b.clientId, 40) });
-    return send(res, 200, next);
+    return send(res, 200, publicCase(next));
   }
   return send(res, 405, { error: "method" });
 }

@@ -97,19 +97,31 @@ class EvaluatorSync(private val filesDir: File) {
           put("shots", shots)
         }
 
-      if (!retry { post("$BASE/api/cases", body.toString()) }) return@withContext false
+      val token = uploadToken(caseId)
+      if (!retry { post("$BASE/api/cases", body.toString(), token) }) return@withContext false
       var allOk = true
       for ((shot, file) in uploads) {
-        if (!retry { put("$BASE/api/cases/$caseId/photos/$shot", file) }) allOk = false
+        if (!retry { put("$BASE/api/cases/$caseId/photos/$shot", file, token) }) allOk = false
       }
       allOk
     }
 
-  private fun post(url: String, payload: String): Boolean =
-    client.newCall(Request.Builder().url(url).post(payload.toRequestBody(json)).build()).execute().use { it.isSuccessful }
+  /** A random secret per case, kept in app-private storage: only this phone can add to the case. */
+  private fun uploadToken(caseId: String): String {
+    val f = File(File(filesDir, "evidence").apply { mkdirs() }, "upload-$caseId.token")
+    if (f.exists()) f.readText().trim().takeIf { it.length >= 32 }?.let { return it }
+    val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+    return bytes.joinToString("") { "%02x".format(it) }.also { f.writeText(it) }
+  }
 
-  private fun put(url: String, file: File): Boolean =
-    client.newCall(Request.Builder().url(url).put(file.asRequestBody(jpeg)).build()).execute().use { it.isSuccessful }
+  private fun post(url: String, payload: String, token: String): Boolean =
+    client.newCall(Request.Builder().url(url).header("X-Upload-Token", token).post(payload.toRequestBody(json)).build())
+      .execute().use { it.isSuccessful }
+
+  // 409 means this photo already arrived and matched its fingerprint: nothing left to send.
+  private fun put(url: String, file: File, token: String): Boolean =
+    client.newCall(Request.Builder().url(url).header("X-Upload-Token", token).put(file.asRequestBody(jpeg)).build())
+      .execute().use { it.isSuccessful || it.code == 409 }
 
   private suspend fun retry(block: () -> Boolean): Boolean {
     var wait = 1_500L
