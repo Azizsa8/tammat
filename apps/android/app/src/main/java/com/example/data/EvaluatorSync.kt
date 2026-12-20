@@ -97,21 +97,33 @@ class EvaluatorSync(private val filesDir: File) {
           put("shots", shots)
         }
 
-      val token = uploadToken(caseId)
+      val (remoteId, token) = remoteIdentity(caseId)
+      body.put("id", remoteId)
+      body.put("localCaseId", caseId)
       if (!retry { post("$BASE/api/cases", body.toString(), token) }) return@withContext false
       var allOk = true
       for ((shot, file) in uploads) {
-        if (!retry { put("$BASE/api/cases/$caseId/photos/$shot", file, token) }) allOk = false
+        if (!retry { put("$BASE/api/cases/$remoteId/photos/$shot", file, token) }) allOk = false
       }
       allOk
     }
 
-  /** A random secret per case, kept in app-private storage: only this phone can add to the case. */
-  private fun uploadToken(caseId: String): String {
-    val f = File(File(filesDir, "evidence").apply { mkdirs() }, "upload-$caseId.token")
-    if (f.exists()) f.readText().trim().takeIf { it.length >= 32 }?.let { return it }
-    val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-    return bytes.joinToString("") { "%02x".format(it) }.also { f.writeText(it) }
+  /**
+   * Per case, kept in app-private storage: an unguessable id for the centre (so nobody can
+   * claim the case first) and a secret that only this phone holds (so nobody else can add to it).
+   */
+  private fun remoteIdentity(caseId: String): Pair<String, String> {
+    val f = File(File(filesDir, "evidence").apply { mkdirs() }, "upload-$caseId.id")
+    if (f.exists()) {
+      val lines = f.readLines().map { it.trim() }
+      if (lines.size >= 2 && lines[1].length >= 32) return lines[0] to lines[1]
+    }
+    val rnd = java.security.SecureRandom()
+    fun hex(n: Int) = ByteArray(n).also { rnd.nextBytes(it) }.joinToString("") { "%02x".format(it) }
+    val remoteId = "${caseId.take(40)}-${hex(16)}"
+    val token = hex(32)
+    f.writeText("$remoteId\n$token")
+    return remoteId to token
   }
 
   private fun post(url: String, payload: String, token: String): Boolean =

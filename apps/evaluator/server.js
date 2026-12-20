@@ -78,14 +78,21 @@ function authed(req) {
 }
 setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v < n) sessions.delete(k); }, 600_000);
 
-// Sign-in attempts: 10 per address per 15 minutes.
+// Sign-in attempts: 10 per address and 60 overall per 15 minutes. The port is bound to
+// 127.0.0.1 and only the Cloudflare tunnel reaches it; Cloudflare sets CF-Connecting-IP itself.
+const WINDOW = 900_000;
 const attempts = new Map();
+let globalAttempts = [];
 function tooMany(req) {
-  const ip = req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?";
-  const now = Date.now(), a = (attempts.get(ip) || []).filter((t) => now - t < 900_000);
-  a.push(now); attempts.set(ip, a);
-  return a.length > 10;
+  const ip = String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?").slice(0, 64);
+  const now = Date.now();
+  globalAttempts = globalAttempts.filter((t) => now - t < WINDOW); globalAttempts.push(now);
+  const a = (attempts.get(ip) || []).filter((t) => now - t < WINDOW); a.push(now);
+  if (attempts.size > 5000) attempts.clear();
+  attempts.set(ip, a);
+  return a.length > 10 || globalAttempts.length > 60;
 }
+setInterval(() => { const n = Date.now(); for (const [k, v] of attempts) if (!v.some((t) => n - t < WINDOW)) attempts.delete(k); }, 600_000);
 
 // Each case is owned by the phone that created it: it sends a random upload secret with
 // the first report, the server keeps its hash, and every later write must present it.
@@ -130,10 +137,14 @@ function summary(c) {
 
 // On a re-sent report, photos already received keep their received hash and check result.
 function mergeShots(prev = [], next = []) {
-  return next.map((n) => {
+  const merged = next.map((n) => {
     const p = prev.find((x) => x.id === n.id);
-    return p && p.photo ? { ...n, photo: true, receivedSha256: p.receivedSha256, verified: !!n.sha256 && n.sha256 === p.receivedSha256 } : n;
+    if (p && p.photo && p.verified) return { ...p };               // verified evidence never changes
+    if (p && p.photo) return { ...n, photo: true, receivedSha256: p.receivedSha256, verified: !!n.sha256 && n.sha256 === p.receivedSha256 };
+    return n;
   });
+  for (const p of prev) if (p.photo && p.verified && !merged.some((m) => m.id === p.id)) merged.push({ ...p });
+  return merged;
 }
 const publicCase = ({ uploadTokenHash, ...c }) => c;
 
@@ -192,6 +203,7 @@ async function api(req, res, parts) {
     if (!b || !ID_RE.test(b.id || "")) return send(res, 400, { error: "bad id" });
     const tok = req.headers["x-upload-token"];
     if (typeof tok !== "string" || tok.length < 32 || tok.length > 128) return send(res, 401, { error: "upload token required" });
+    if (!cache.has(b.id) && !/-[0-9a-f]{24,}$/.test(b.id)) return send(res, 400, { error: "case id must end in 24+ random hex characters" });
     const c = await withLock(b.id, async () => {
       const prev = cache.get(b.id);
       if (prev && !uploadOk(req, prev)) throw Object.assign(new Error("not your case"), { code: 403 });
@@ -222,6 +234,7 @@ async function api(req, res, parts) {
       await fsp.writeFile(path.join(caseDir(id), "photos", `${shot}.jpg`), buf);
       const s = cur.shots.find((x) => x.id === shot);
       s.photo = true; s.receivedSha256 = sha; s.verified = !!s.sha256 && s.sha256 === sha;
+      cur.timeline.push({ at: nowIso(), event: s.verified ? "photo:verified" : "photo:unverified", by: "driver", shot });
       cur.updatedAt = nowIso();
       await save(cur);
       return cur;
