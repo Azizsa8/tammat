@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>تمّت · مركز التقييم</title>
+  <meta name="theme-color" content="#00211c" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <!-- sign in -->
+  <section class="login" id="login" hidden>
+    <form class="login-card" id="loginForm">
+      <div class="brand"><span class="mark">ت</span><div><b>تمّت</b><small data-t="centre">مركز التقييم</small></div></div>
+      <h1 data-t="signinTitle">دخول المقيّمين</h1>
+      <p data-t="signinBody">أدخل رمز الدخول الخاص بمركز التقييم.</p>
+      <input id="code" type="password" autocomplete="current-password" required />
+      <button class="btn primary" type="submit" data-t="signin">دخول</button>
+      <p class="err" id="loginErr" hidden data-t="wrongCode">الرمز غير صحيح.</p>
+      <p class="fine" data-t="proto">نموذج أولي. لا يرتبط رسمياً بنجم أو أي جهة.</p>
+    </form>
+  </section>
+
+  <!-- app -->
+  <div class="app" id="app" hidden>
+    <aside class="queue">
+      <header class="q-head">
+        <div class="brand"><span class="mark">ت</span><div><b>تمّت</b><small data-t="centre">مركز التقييم</small></div></div>
+        <div class="q-tools">
+          <span class="live" id="live"><i></i><span data-t="live">مباشر</span></span>
+          <button class="chip" id="langBtn">EN</button>
+        </div>
+      </header>
+      <div class="q-stats" id="qStats"></div>
+      <div class="q-search"><input id="search" type="search" data-tp="searchPh" /></div>
+      <nav class="q-filters" id="filters"></nav>
+      <ul class="q-list" id="qList"></ul>
+    </aside>
+
+    <main class="work" id="work">
+      <div class="empty" id="empty">
+        <div class="empty-orb"></div>
+        <h2 data-t="emptyTitle">بانتظار البلاغات</h2>
+        <p data-t="emptyBody">أي بلاغ يرسله سائق من تطبيق تمّت يظهر هنا مباشرة، وصوره تكتمل أمامك وهي ترتفع.</p>
+      </div>
+      <div class="case" id="case" hidden></div>
+    </main>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden><button class="lb-close" id="lbClose">×</button><img id="lbImg" alt="" /><div class="lb-cap" id="lbCap"></div></div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js?v=2"></script>
+</body>
+</html>

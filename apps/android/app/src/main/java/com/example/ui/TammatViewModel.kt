@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -209,6 +210,51 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
 
   fun setCasesFilter(filter: CasesFilter) {
     _filter.value = filter
+  }
+
+  private val evaluatorSync by lazy { com.example.data.EvaluatorSync(getApplication<Application>().filesDir) }
+
+  /**
+   * After the scene, the car goes to the evaluation centre (towed or driven). The report
+   * and its photos are sent there now, so the centre has the file before the car arrives.
+   */
+  private fun sendToEvaluationCentre(
+    caseId: String,
+    reference: String,
+    details: com.example.domain.AccidentDetails,
+    manifestRoot: String,
+  ) {
+    viewModelScope.launch {
+      val st = uiState.value
+      val ar = st.preferences.language == AppLanguage.AR
+      val v = st.selectedVehicle
+      val d = st.driver
+      val party =
+        com.example.data.EvaluatorSync.Party(
+          driverName = (if (ar) d?.nameAr else d?.nameEn).orEmpty(),
+          driverPhone = d?.phone.orEmpty(),
+          make = v?.makeEn ?: d?.vehicleMakeModel.orEmpty(),
+          model = v?.modelEn.orEmpty(),
+          year = v?.year ?: d?.vehicleYear,
+          color = (if (ar) d?.vehicleColorAr else d?.vehicleColorEn) ?: v?.colorKey.orEmpty(),
+          plate = (if (ar) v?.plateAr ?: d?.plateAr else v?.plateEn ?: d?.plateEn).orEmpty(),
+          vin = v?.vin,
+        )
+      val session = repository.observeCaptureSession(caseId).first()
+      val evidence = repository.observeEvidenceForCase(caseId).first()
+      val ok =
+        runCatching {
+          evaluatorSync.send(caseId, reference, manifestRoot, if (ar) "ar" else "en", party, details, session, evidence)
+        }.getOrDefault(false)
+      showToast(
+        when {
+          ok && ar -> "وصل بلاغك لمركز التقييم. الخطوة الجاية: السيارة تروح للمركز بالسطحة أو تسوقها انت."
+          ok -> "Your report reached the evaluation centre. Next: the car goes there, on a tow truck or driven by you."
+          ar -> "البلاغ محفوظ في جوالك، بس ما وصل لمركز التقييم. تأكد من الإنترنت وأرسله مرة ثانية."
+          else -> "Your report is saved on the phone but did not reach the evaluation centre. Check your connection and send it again."
+        }
+      )
+    }
   }
 
   override fun onCleared() {
@@ -402,18 +448,7 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
     manifestRootSha256: String,
   ) {
     repository.submitReportCase(caseId, reference, details, manifestRootSha256)
-    // Simulate assessor sending requestInfo 20 seconds after submission
-    viewModelScope.launch {
-      delay(20_000L)
-      val changed = repository.triggerSimulatedAssessorInfoRequest(caseId)
-      if (changed) {
-        val isAr = preferences.value.language == AppLanguage.AR
-        showToast(
-          if (isAr) "يطلب المُقدِّر صورتين إضافيتين"
-          else "The assessor needs 2 more photos"
-        )
-      }
-    }
+    sendToEvaluationCentre(caseId, reference, details, manifestRootSha256)
   }
 
   fun observeMessagesForCase(caseId: String): kotlinx.coroutines.flow.Flow<List<com.example.domain.CaseMessage>> =
