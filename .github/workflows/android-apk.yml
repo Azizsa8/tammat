@@ -47,6 +47,8 @@ jobs:
           -validity 10000 -dname "CN=Tammat Debug,O=Tammat,C=SA"
 
       - name: Build debug APK
+        env:
+          APP_CHECK_DEBUG_TOKEN: ${{ secrets.APP_CHECK_DEBUG_TOKEN }}
         run: |
           chmod +x gradlew
           ./gradlew --no-configuration-cache :app:assembleDebug --stacktrace

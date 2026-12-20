@@ -17,3 +17,5 @@ dist/
 
 apps/evaluator/ACCESS-CODE.local.txt
 apps/evaluator/data/
+
+**/appcheck-token.local.txt

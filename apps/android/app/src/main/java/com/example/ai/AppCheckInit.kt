@@ -22,7 +22,9 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     }
 
     if (BuildConfig.DEBUG) {
+      // Token from a launch extra (local testing) or the one built into this APK.
       val debugToken = intent?.getStringExtra(DEBUG_TOKEN_EXTRA)
+        ?: BuildConfig.APP_CHECK_DEBUG_TOKEN.takeIf { it.isNotBlank() }
       if (!debugToken.isNullOrEmpty()) {
         val persistenceKey = FirebaseApp.getInstance().persistenceKey
         val prefs =

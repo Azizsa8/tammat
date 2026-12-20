@@ -20,6 +20,11 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // App Check debug token registered in Firebase for the sideloaded APK. CI passes it
+    // from the APP_CHECK_DEBUG_TOKEN secret; it is never in the source tree.
+    val appCheckToken = (System.getenv("APP_CHECK_DEBUG_TOKEN") ?: "").replace("\"", "")
+    buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", "\"$appCheckToken\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
