@@ -134,15 +134,37 @@
       </div>
     </section>
 
-    <!-- 6. voice assistant (pinned) -->
+    <!-- 6. voice assistant (pinned): mirrors the in-app takeover -->
     <section class="voice" id="voice">
       <div class="voice-stage">
         <div class="wrap voice-grid">
-          <div class="voice-orb"><canvas id="orb"></canvas><span class="voice-state" id="voiceState" data-ar="يتكلم" data-en="Speaking"></span></div>
+          <div class="vphone">
+            <div class="vscr" id="vscr">
+              <div class="vcam" id="vcam"><img src="img/capture.jpg" alt="" loading="lazy" /><i class="vguide"></i><span class="vshot" id="vshot"></span><span class="vshutter"></span></div>
+              <div class="vpill" id="vpill"><canvas id="orbMini"></canvas><span id="vpillText"></span><b id="vpillCount"></b></div>
+              <div class="vtake" id="vtake">
+                <div class="vtop"><span data-ar="تمّت · المساعد" data-en="Tammat · Assistant"></span><i>⌄</i></div>
+                <div class="vstages" id="vstages"></div>
+                <div class="vsos" id="vsos"><b data-ar="اتصل الحين" data-en="Call now"></b><span>997</span><span>998</span><span>911</span></div>
+                <div class="vorb"><canvas id="orb"></canvas></div>
+                <span class="vchip" id="voiceState"></span>
+                <p class="vcap" id="vcap"></p>
+                <p class="vuser" id="vuser"></p>
+                <div class="vfacts"><div class="vfh"><b data-ar="البلاغ يتعبّى" data-en="Your report so far"></b><em id="vphotos"></em></div><ul id="vfacts"></ul></div>
+                <div class="vend" data-ar="إنهاء المساعد" data-en="End assistant"></div>
+              </div>
+            </div>
+          </div>
           <div class="voice-copy">
-            <span class="kicker" data-ar="المساعد الصوتي" data-en="Voice guide"></span>
-            <h2 data-ar="يكلمك بلهجتك، ويمشي معك البلاغ خطوة بخطوة." data-en="It speaks your dialect and walks you through the report."></h2>
-            <ol class="dialog" id="dialog"></ol>
+            <span class="kicker" data-ar="المساعد الصوتي · داخل التطبيق الحين" data-en="Voice assistant · in the app now"></span>
+            <h2 data-ar="يستلم الشاشة، يكلمك بلهجتك، ويكتب البلاغ وانت تتكلم." data-en="It takes over the screen, speaks your dialect, and writes the report as you talk."></h2>
+            <ul class="vrows" id="vrows">
+              <li data-beats="0-3"><b data-ar="السلامة أول" data-en="Safety first"></b><span data-ar="يسأل عن الإصابات والحريق، ويطلع لك أزرار اتصال 997 و998 و911 إذا احتجت." data-en="It asks about injuries and fire, and shows call buttons for 997, 998 and 911 when needed."></span></li>
+              <li data-beats="4-6"><b data-ar="يوجّهك لكل صورة" data-en="Guides every photo"></b><span data-ar="يصغر لشريط فوق الكاميرا، ويقول لك وين توقف لكل لقطة من الـ13." data-en="It shrinks to a bar over the camera and tells you where to stand for each of the 13 shots."></span></li>
+              <li data-beats="7-9"><b data-ar="يكتب وانت تتكلم" data-en="Writes as you speak"></b><span data-ar="كل إجابة تنكتب في البلاغ مباشرة، ويتأكد من رقم الجوال وشركة التأمين." data-en="Every answer lands in the report at once, with the mobile number and insurer checked."></span></li>
+              <li data-beats="0-10"><b data-ar="تقاطعه متى ما تبي" data-en="Interrupt any time"></b><span data-ar="محادثة مباشرة بدون انتظار: يوقف ويسمعك أول ما تتكلم." data-en="A live conversation with no waiting: it stops and listens the moment you speak."></span></li>
+              <li data-beats="10-10"><b data-ar="انت اللي ترسل" data-en="You press send"></b><span data-ar="يفتح لك المراجعة وانت ترسل بنفسك. ما يحدد المسؤولية، القرار يصدر من نجم." data-en="It opens the review and you send it yourself. It never decides fault: Najm issues the decision."></span></li>
+            </ul>
           </div>
         </div>
       </div>

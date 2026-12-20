@@ -23,8 +23,13 @@
     },
     {
       id: "voice", title: { ar: "المساعد الصوتي", en: "Voice guide" }, ghost: { ar: "صوت", en: "Voice" },
-      text: { ar: "يكلمك باللهجة السعودية، يعبّي الحقول وانت تتكلم، ويقول لك وش الصورة الجاية ويتأكد إنها واضحة.", en: "It speaks a Saudi dialect, fills the fields as you talk, and tells you which photo comes next and checks it is clear." },
-      vis: () => photo("img/capture.jpg", T({ ar: "«صوّر الصدام الأمامي من قريب»", en: "“Take the front bumper up close”" })),
+      text: { ar: "يستلم الشاشة كاملة أول ما تبدأ البلاغ: يسأل أسئلة السلامة، يوجّهك لكل صورة، ويكتب التفاصيل وانت تتكلم باللهجة السعودية. تقاطعه متى ما تبي.", en: "It takes over the screen as soon as you start a report: it asks the safety questions, guides every photo, and writes the details as you speak in a Saudi dialect. Interrupt it any time." },
+      vis: () => `<div class="phone"><div class="scr scr-voice">
+        <div class="sv-stages"><i class="d"></i><i class="n"></i><i></i><i></i></div>
+        <div class="sv-orb"></div>
+        <b class="sv-cap">${T({ ar: "وقف ثلاث خطوات قدام السيارة، وخلّها كاملة في الإطار.", en: "Stand three steps in front of the car, the whole front in frame." })}</b>
+        <div class="sv-facts"><span>✓ ${T({ ar: "إصابات · لا", en: "Injuries · No" })}</span><span>✓ ${T({ ar: "دخان أو حريق · لا", en: "Smoke or fire · No" })}</span><span>✓ ${T({ ar: "السيارة تتحرك · نعم", en: "Car can move · Yes" })}</span></div>
+        <div class="sv-end">${T({ ar: "إنهاء المساعد", en: "End assistant" })}</div></div></div>`,
     },
     {
       id: "najm", title: { ar: "إدارة نجم", en: "Najm administration" }, ghost: { ar: "نجم", en: "Najm" },
@@ -55,17 +60,23 @@
   ];
   const photo = (src, tag) => `<div class="vis-photo"><img src="${src}" alt="" loading="lazy" /><span class="tag">${tag}</span></div>`;
 
-  const DIALOG = [
-    ["ai", "هلا، أنا معك خطوة بخطوة. أول شيء: فيه أحد مصاب؟", "Hi, I'm with you step by step. First: is anyone hurt?"],
-    ["me", "لا، الحمد لله.", "No, thank God."],
-    ["ai", "زين. إذا تقدر حرّك السيارة على جنب الطريق، ووقف بعيد عن السيارات.", "Good. If you can, move the car to the side of the road and stand away from traffic.", "سلامة ✓ · Safety ✓"],
-    ["ai", "الحين بنصوّر. ابدأ بالصدام الأمامي، وابعد شوي عشان تطلع السيارة كاملة.", "Now the photos. Start with the front bumper, and step back so the whole car shows."],
-    ["ai", "الصورة واضحة. باقي لنا الزاوية اليمين الأمامية.", "That one's clear. Next is the front-right corner.", "الصور 2 من 13 · Photos 2 of 13"],
-    ["ai", "قل لي وش صار بكلامك، وأنا أكتبه.", "Tell me what happened in your own words, and I'll write it down."],
-    ["me", "كنت واقف عند الإشارة وصدمني من ورا.", "I was stopped at the light and got hit from behind."],
-    ["ai", "تمام، كتبته. وش رقم لوحة السيارة الثانية؟", "Done, I've written it. What's the other car's plate number?", "الوصف ✓ · Statement ✓"],
-    ["ai", "خلصنا. راجع البلاغ واضغط إرسال بنفسك، والقرار يصدر من نجم.", "We're done. Review the report and press send yourself. Najm issues the decision.", "جاهز للمراجعة · Ready to review"],
+  /* The voice section replays a real session of the in-app assistant, beat by beat.
+     st: 0 safety, 1 photos (camera open, assistant shrinks to a pill), 2 details, 3 review. */
+  const BEATS = [
+    { st: 0, ai: ["هلا، أنا معك خطوة بخطوة. أول شيء: فيه أحد مصاب؟", "Hi, I'm with you step by step. First: is anyone hurt?"] },
+    { st: 0, me: ["لا، الحمد لله.", "No, thank God."], ai: ["الحمد لله. فيه دخان أو ريحة حريق؟", "Thank God. Any smoke or smell of fire?"], f: [["إصابات", "Injuries", "لا", "No"]] },
+    { st: 0, me: ["لا، بس احنا في نص الطريق.", "No, but we're in the middle of the road."], ai: ["زين. شغّل الإشارات، وإذا تقدر حرّك السيارة على جنب.", "Good. Turn on your hazards and move the car to the side if you can."], f: [["دخان أو حريق", "Smoke or fire", "لا", "No"], ["في مسار السير", "In traffic", "نعم", "Yes"]] },
+    { st: 0, me: ["خلاص، وقفت على جنب.", "Done, I'm on the shoulder."], ai: ["تمام. الحين بنصوّر، وأنا أقول لك وين توقف.", "Great. Now the photos, and I'll tell you where to stand."], f: [["السيارة تتحرك", "Car can move", "نعم", "Yes"]] },
+    { st: 1, cam: 1, n: 0, shot: ["1/13 · الواجهة", "1/13 · Front"], ai: ["وقف ثلاث خطوات قدام السيارة، وخلّها كاملة في الإطار.", "Stand three steps in front of the car, the whole front in frame."] },
+    { st: 1, cam: 1, n: 1, shot: ["2/13 · الزاوية الأمامية اليمين", "2/13 · Front-right corner"], ai: ["واضحة. الحين الزاوية اليمين الأمامية، بزاوية.", "That's clear. Now the front-right corner, at an angle."] },
+    { st: 1, cam: 1, n: 10, shot: ["13/13 · المشهد كامل", "13/13 · Whole scene"], ai: ["آخر وحدة: المشهد كامل من مكان آمن.", "Last one: the whole scene, from a safe spot."] },
+    { st: 2, n: 11, me: ["طريق الملك فهد، قبل مخرج 5.", "King Fahd Road, before exit 5."], ai: ["الصور خلصت وكتبت الموقع. فيه سيارة ثانية؟", "Photos done and location saved. Was another car involved?"], f: [["الموقع", "Location", "طريق الملك فهد، مخرج 5", "King Fahd Rd, exit 5"]] },
+    { st: 2, n: 11, me: ["إيه، لوحتها ب ح د 4521.", "Yes, plate B H D 4521."], ai: ["تمام. وش رقم جوال السائق الثاني؟", "Got it. What's the other driver's mobile?"], f: [["سيارة ثانية", "Other car", "✓", "✓"], ["اللوحة", "Plate", "ب ح د 4521", "BHD 4521"]] },
+    { st: 2, n: 11, me: ["0551234567، وتأمينه التعاونية.", "0551234567, insured with Tawuniya."], ai: ["كتبته. قل لي وش صار بكلامك.", "Saved. Tell me what happened in your own words."], f: [["جواله", "Their mobile", "+966 55 123 4567", "+966 55 123 4567"], ["تأمينه", "Their insurer", "التعاونية", "Tawuniya"]] },
+    { st: 3, n: 11, me: ["كنت واقف عند الإشارة وصدمني من ورا.", "I was stopped at the light and got hit from behind."], ai: ["خلصنا. راجع البلاغ واضغط إرسال بنفسك. القرار يصدر من نجم.", "All done. Review the report and press send yourself. Najm issues the decision."], f: [["وش صار", "What happened", "متوقف عند الإشارة، صدم من الخلف", "Stopped at the light, hit from behind"]] },
   ];
+  const STAGES = [["السلامة", "Safety"], ["الصور", "Photos"], ["التفاصيل", "Details"], ["المراجعة", "Review"]];
+  const L = (pair) => (lang === "ar" ? pair[0] : pair[1]);
 
   const SLIDES = [
     { img: "img/capture.jpg", tab: { ar: "01 صوّر وأرسل", en: "01 Capture and send" }, title: { ar: "01 صوّر وأرسل", en: "01 Capture and send" }, text: { ar: "المساعد يوجّهك لكل صورة، وكل دليل يُختم ببصمة رقمية قبل ما يطلع من جوالك.", en: "The voice guide walks you through every photo, and each piece of evidence is sealed before it leaves your phone." } },
@@ -119,10 +130,35 @@
   $("#appUp").addEventListener("click", () => goApp(appIdx - 1));
   $("#appDown").addEventListener("click", () => goApp(appIdx + 1));
 
-  /* ---------- voice dialog ---------- */
-  function buildDialog() {
-    $("#dialog").innerHTML = DIALOG.map(([who, ar, en, fill]) =>
-      `<li class="${who}">${lang === "ar" ? ar : en}${lang === "ar" ? `<small>${en}</small>` : ""}${fill ? `<span class="fill">${fill}</span>` : ""}</li>`).join("");
+  /* ---------- voice takeover mockup ---------- */
+  let beatIdx = -1, beatHalf = -1;
+  function buildDialog() { beatIdx = -1; beatHalf = -1; }
+  function renderVoice(pv) {
+    const pos = pv * BEATS.length;
+    const i = Math.min(BEATS.length - 1, Math.floor(pos));
+    const half = pos - i < 0.38 ? 0 : 1; // the driver speaks first, then the assistant answers
+    if (i === beatIdx && half === beatHalf) return;
+    beatIdx = i; beatHalf = half;
+    const b = BEATS[i];
+    const listening = half === 0 && !!b.me;
+    voiceSpeaking = !listening;
+    $("#vscr").classList.toggle("cam", !!b.cam);
+    $("#vstages").innerHTML = STAGES.map((st, k) => `<div class="${k < b.st ? "done" : k === b.st ? "now" : ""}">${L(st)}</div>`).join("");
+    const chip = $("#voiceState");
+    chip.textContent = listening ? (lang === "ar" ? "يسمعك" : "Listening") : (lang === "ar" ? "يتكلم" : "Speaking");
+    chip.classList.toggle("sp", !listening);
+    $("#vcap").textContent = listening ? "" : L(b.ai);
+    $("#vuser").textContent = b.me ? "“" + L(b.me) + "”" : "";
+    const facts = BEATS.slice(0, i + (listening ? 0 : 1)).flatMap((x) => x.f || []);
+    $("#vfacts").innerHTML = facts.slice(-5).map((f) => `<li><i>${lang === "ar" ? f[0] : f[1]}</i><b>${lang === "ar" ? f[2] : f[3]}</b></li>`).join("");
+    $("#vphotos").textContent = b.st >= 1 ? `${b.n ?? 0}/11 ${lang === "ar" ? "صور" : "photos"}` : "";
+    $("#vpillText").textContent = L(b.ai);
+    $("#vpillCount").textContent = b.cam ? `${b.n}/11` : "";
+    if (b.shot) $("#vshot").textContent = L(b.shot);
+    $$("#vrows li").forEach((li) => {
+      const [lo, hi] = li.dataset.beats.split("-").map(Number);
+      li.classList.toggle("on", i >= lo && i <= hi && !(lo === 0 && hi === 10 && i % 3 !== 1));
+    });
   }
 
   /* ---------- journey slides ---------- */
@@ -178,14 +214,8 @@
     const on = Math.round(wp * words.length);
     words.forEach((w, i) => w.classList.toggle("on", i < on));
 
-    // voice dialog
-    const pv = prog($("#voice"));
-    const lines = $$("#dialog li");
-    const shown = Math.ceil(pv * (lines.length + 0.5));
-    lines.forEach((li, i) => li.classList.toggle("on", i < shown));
-    const lastShown = lines[Math.min(shown, lines.length) - 1];
-    voiceSpeaking = !lastShown || lastShown.classList.contains("ai");
-    $("#voiceState").textContent = voiceSpeaking ? (lang === "ar" ? "يتكلم" : "Speaking") : (lang === "ar" ? "يسمعك" : "Listening");
+    // voice takeover
+    renderVoice(prog($("#voice")));
 
     // journey tabs
     const pj = prog($("#journey"));
@@ -205,8 +235,8 @@
 
   /* ---------- voice orb ---------- */
   let voiceSpeaking = true;
-  function orb() {
-    const c = $("#orb"); const x = c.getContext("2d");
+  function orb(sel = "#orb") {
+    const c = $(sel); if (!c) return; const x = c.getContext("2d");
     let level = 0, t0 = performance.now(), visible = false;
     new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) requestAnimationFrame(frame); }).observe(c);
     function frame(now) {
@@ -224,9 +254,10 @@
       x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R * 1.8, 0, Math.PI * 2); x.fill();
       for (let k = 0; k < 4; k++) {
         x.beginPath();
-        const amp = (6 + k * 4) * level;
+        const u = R / 40; // scale rings with the canvas so the mini orb stays inside its box
+        const amp = (6 + k * 4) * level * u;
         for (let a = 0; a <= Math.PI * 2 + 0.01; a += Math.PI / 90) {
-          const r = R + k * 10 + Math.sin(a * (3 + k) + t * (2 + k * 0.7)) * amp + Math.sin(a * 7 - t * 3) * amp * 0.4;
+          const r = R + k * 10 * u + Math.sin(a * (3 + k) + t * (2 + k * 0.7)) * amp + Math.sin(a * 7 - t * 3) * amp * 0.4;
           const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
           a === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
         }
@@ -261,6 +292,7 @@
   applyLang();
   reveals();
   orb();
+  orb("#orbMini");
   const start = performance.now();
   let finished = false;
   const finish = () => {
