@@ -55,6 +55,9 @@ import com.example.ui.components.TammatTab
 import com.example.ui.components.TammatTabBar
 import com.example.ui.components.TammatToast
 import com.example.ui.theme.TammatTheme
+import com.example.voice.VoiceLayer
+import com.example.voice.VoiceNav
+import androidx.compose.runtime.LaunchedEffect
 
 object TammatRoutes {
   const val HOME = "home"
@@ -455,6 +458,18 @@ fun TammatApp(viewModel: TammatViewModel) {
           .navigationBarsPadding()
           .padding(bottom = if (showBottomBar) TammatTheme.sizes.tabBarHeight + 16.dp else 24.dp),
     )
+
+    LaunchedEffect(Unit) {
+      viewModel.voice.nav.collect { nav ->
+        when (nav) {
+          is VoiceNav.OpenCapture ->
+            navController.navigate(TammatRoutes.reportCapture(nav.caseId)) { launchSingleTop = true }
+          is VoiceNav.OpenReview ->
+            navController.navigate(TammatRoutes.reportReview(nav.caseId)) { launchSingleTop = true }
+        }
+      }
+    }
+    VoiceLayer(agent = viewModel.voice, currentRoute = currentRoute)
 
     ColdStartSplash(visible = uiState.showColdSplash)
   }

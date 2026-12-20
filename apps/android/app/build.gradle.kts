@@ -108,6 +108,8 @@ dependencies {
   // implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
+  // FunctionCallPart / FunctionResponsePart use kotlinx JSON types (voice assistant tools)
+  implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
   // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)
 

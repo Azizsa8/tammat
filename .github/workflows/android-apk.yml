@@ -47,8 +47,6 @@ jobs:
           -validity 10000 -dname "CN=Tammat Debug,O=Tammat,C=SA"
 
       - name: Build debug APK
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew --no-configuration-cache :app:assembleDebug --stacktrace

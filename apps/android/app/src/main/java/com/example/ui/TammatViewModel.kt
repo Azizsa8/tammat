@@ -91,6 +91,9 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
   private val _toastMessage = MutableStateFlow<String?>(null)
   private val _lastDraftHash = MutableStateFlow<String?>(null)
 
+  /** Live voice guide for the report flow (Firebase AI Logic, no key in the app). */
+  val voice: com.example.voice.VoiceAgent by lazy { com.example.voice.VoiceAgent(this) }
+
   val preferences: StateFlow<AppPreferences> =
     prefsRepo.preferences.stateIn(
       scope = viewModelScope,
@@ -206,6 +209,11 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
 
   fun setCasesFilter(filter: CasesFilter) {
     _filter.value = filter
+  }
+
+  override fun onCleared() {
+    voice.stop()
+    super.onCleared()
   }
 
   fun selectCase(caseId: String?) {
