@@ -3,103 +3,194 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>تمّت · Tammat — بلاغ الحادث، خطوة بخطوة</title>
+  <title>تمّت · Tammat — بلاغ الحادث من أول دقيقة</title>
   <meta name="description" content="Tammat: accident reporting for Saudi drivers, with Najm, insurers, towing and workshops in one flow. Download the Android app." />
-  <meta name="theme-color" content="#07140e" />
+  <meta name="theme-color" content="#00211c" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='19' fill='%232FBF71'/%3E%3Cpath d='M17 33l11 10 19-22' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="landing.css" />
-  <!-- three.js for sections that need WebGL (import "three" in a section module) -->
-  <script type="importmap">
-    { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-    } }
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="img/hero.jpg" />
+  <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
-  <script type="module" src="landing.js"></script>
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <div id="readbar"></div>
-
-  <header class="topbar">
-    <a class="brand" href="#top">
-      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4BE29A"/><stop offset=".5" stop-color="#2FBF71"/><stop offset="1" stop-color="#006C35"/></linearGradient></defs><rect width="64" height="64" rx="19" fill="url(#mg)"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <!-- preloader -->
+  <div id="loader" aria-hidden="true">
+    <div class="loader-mark">
+      <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="19" class="tile"/><path d="M17 33l11 10 19-22" class="tick"/></svg>
       <span>تمّت</span>
-    </a>
-    <div class="spacer"></div>
-    <nav>
-      <a href="#driver" hidden data-ar="السائق" data-en="Driver"></a>
-      <a href="#voice" hidden data-ar="المساعد الصوتي" data-en="Voice"></a>
-      <a href="#najm" hidden data-ar="إدارة نجم" data-en="Najm"></a>
-      <a href="#insurer" hidden data-ar="التأمين" data-en="Insurer"></a>
-      <a href="#towing" hidden data-ar="السطحة" data-en="Towing"></a>
-      <a href="#workshop" hidden data-ar="الصيانة والقطع" data-en="Workshop"></a>
-    </nav>
-    <button class="btn btn-ghost btn-sm" id="langBtn" type="button">EN</button>
-    <a class="btn btn-primary btn-sm" data-apk href="#" data-ar="حمّل التطبيق" data-en="Get the app"></a>
+    </div>
+  </div>
+
+  <!-- floating glass nav -->
+  <header class="nav">
+    <div class="pill pill-main">
+      <a class="logo" href="#top" aria-label="Tammat">
+        <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="19" fill="#2FBF71"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <b>تمّت</b>
+      </a>
+      <nav class="links">
+        <a href="#top" class="on" data-ar="البداية" data-en="Home"></a>
+        <a href="#apps" data-ar="المنظومة" data-en="Ecosystem"></a>
+        <a href="#voice" data-ar="المساعد الصوتي" data-en="Voice guide"></a>
+        <a href="#journey" data-ar="رحلة البلاغ" data-en="The journey"></a>
+      </nav>
+    </div>
+    <div class="pill pill-side">
+      <a class="btn-line" data-apk href="#" data-ar="حمّل التطبيق" data-en="Get the app"></a>
+      <button class="btn-round" id="langBtn" type="button" aria-label="Language">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/></svg>
+        <span id="langLabel">EN</span>
+      </button>
+    </div>
   </header>
 
   <main id="top">
+    <!-- 1. hero -->
     <section class="hero">
-      <div class="hero-grid">
-        <div>
-          <span class="eyebrow" data-ar="منصّة حوادث السيارات في المملكة" data-en="Car-accident platform for Saudi Arabia"></span>
-          <h1>تمّت<span class="latin">TAMMAT</span></h1>
-          <p class="lede" data-ar="من لحظة الحادث إلى استلام سيارتك: تطبيق يرشدك بالصوت، يصوّر الأدلة صح، ويوصل بلاغك لنجم وشركة التأمين والسطحة والورشة في مسار واحد واضح."
-             data-en="From the moment of the accident to getting your car back: an app that guides you by voice, captures the right evidence, and carries your report to Najm, your insurer, towing and the workshop in one clear flow."></p>
-          <div class="cta-row">
-            <a class="btn btn-primary" data-apk href="#">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v11.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3h2zM5 19h14v2H5z"/></svg>
-              <span data-ar="تحميل تطبيق أندرويد (APK)" data-en="Download for Android (APK)"></span>
-            </a>
-            <a class="btn btn-ghost" href="#driver" data-ar="شوف كيف يشتغل" data-en="See how it works"></a>
-          </div>
-          <div class="dl-meta" data-ar="نسخة تجريبية للمعاينة. بعد التحميل افتح الملف واسمح بالتثبيت من هذا المصدر."
-               data-en="Preview build. After downloading, open the file and allow installs from this source."></div>
-          <div class="qr-card">
-            <div id="qr"></div>
-            <small data-ar="تتصفح من الكمبيوتر؟ امسح الرمز بجوالك الأندرويد للتحميل مباشرة."
-                   data-en="On a computer? Scan with your Android phone to download."></small>
-          </div>
-        </div>
-
-        <div class="orbit" aria-hidden="true">
-          <div class="ring"></div><div class="ring r2"></div>
-          <div class="core">
-            <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="19" fill="url(#mg)"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </div>
-          <a class="node" href="#driver" style="--a:-90deg"><span><i>🚗</i><b data-ar="السائق" data-en="Driver"></b></span></a>
-          <a class="node" href="#voice" style="--a:-30deg"><span><i>🎙️</i><b data-ar="مساعد صوتي" data-en="Voice guide"></b></span></a>
-          <a class="node" href="#najm" style="--a:30deg"><span><i>⭐</i><b data-ar="إدارة نجم" data-en="Najm admin"></b></span></a>
-          <a class="node" href="#insurer" style="--a:90deg"><span><i>🛡️</i><b data-ar="التأمين" data-en="Insurer"></b></span></a>
-          <a class="node" href="#towing" style="--a:150deg"><span><i>🚛</i><b data-ar="السطحة" data-en="Towing"></b></span></a>
-          <a class="node" href="#workshop" style="--a:210deg"><span><i>🔧</i><b data-ar="الورشة والقطع" data-en="Workshop"></b></span></a>
+      <div class="hero-media"><img src="img/hero.jpg" alt="" /></div>
+      <div class="hero-shade"></div>
+      <div class="hero-copy">
+        <span class="kicker" data-ar="منصّة حوادث السيارات في المملكة" data-en="The car-accident platform for Saudi Arabia"></span>
+        <h1 class="split" data-ar="بلاغ الحادث، من أول دقيقة لين تستلم سيارتك" data-en="Your accident report, from the first minute to getting your car back"></h1>
+        <div class="hero-cta">
+          <a class="btn-solid" data-apk href="#">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3v11.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3h2zM5 19h14v2H5z"/></svg>
+            <span data-ar="تحميل أندرويد (APK)" data-en="Download for Android (APK)"></span>
+          </a>
+          <a class="btn-ghost" href="#apps" data-ar="اكتشف المنظومة" data-en="Explore the ecosystem"></a>
         </div>
       </div>
-      <div class="scroll-hint" aria-hidden="true"></div>
+      <aside class="hero-badge">
+        <div id="qr"></div>
+        <div>
+          <b data-ar="امسح وحمّل" data-en="Scan to install"></b>
+          <small data-ar="افتح الرابط بجوالك الأندرويد واسمح بالتثبيت." data-en="Open on your Android phone and allow the install."></small>
+        </div>
+      </aside>
     </section>
-    <div class="najdi-rule"></div>
 
-    <!-- Ecosystem sections: each one is filled by its own module (see landing.js) -->
-    <section class="eco" id="driver" data-module="sections/driver.js"></section>
-    <section class="eco" id="voice" data-module="sections/voice.js"></section>
-    <section class="eco" id="najm" data-module="sections/najm.js"></section>
-    <section class="eco" id="insurer" data-module="sections/insurer.js"></section>
-    <section class="eco" id="towing" data-module="sections/towing.js"></section>
-    <section class="eco" id="workshop" data-module="sections/workshop.js"></section>
+    <!-- 2. ecosystem accordion (pinned) -->
+    <section class="apps" id="apps">
+      <div class="apps-stage">
+        <div class="ghost-title" id="ghostTitle" aria-hidden="true"></div>
+        <div class="apps-grid">
+          <div class="apps-list">
+            <div class="arrows">
+              <button type="button" id="appUp" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+              <button type="button" id="appDown" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            </div>
+            <div class="acc" id="acc"></div>
+          </div>
+          <div class="apps-visual" id="appVisual"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. statement + hairline rows -->
+    <section class="statement">
+      <div class="wrap statement-grid">
+        <h2 class="reveal" data-ar="منظومة واحدة تجمع كل أطراف الحادث." data-en="One system for every party to an accident."></h2>
+        <div class="rows">
+          <div class="row reveal"><b data-ar="أدلة مختومة" data-en="Sealed evidence"></b><p data-ar="كل صورة تُختم ببصمة SHA-256 لحظة التقاطها، فما تتغير بعد الإرسال." data-en="Every photo is sealed with a SHA-256 fingerprint when it is taken, so it cannot change after sending."></p><i></i></div>
+          <div class="row reveal"><b data-ar="صوت باللهجة السعودية" data-en="A Saudi-dialect voice"></b><p data-ar="مساعد يكلمك بلهجتك، يعبّي البلاغ وانت تتكلم، ويقول لك وش الصورة الجاية." data-en="An assistant that speaks your dialect, fills in the report as you talk, and tells you which photo is next."></p><i></i></div>
+          <div class="row reveal"><b data-ar="مشهد ثلاثي الأبعاد لنجم" data-en="A 3D scene for Najm"></b><p data-ar="يستلم موظف نجم إعادة بناء للحادث من الصور والموقع، والقرار يصدر من نجم." data-en="The Najm agent receives a reconstruction built from the photos and location. Najm issues the decision."></p><i></i></div>
+          <div class="row reveal"><b data-ar="مسار واضح للتأمين والإصلاح" data-en="A clear path to claim and repair"></b><p data-ar="شركة التأمين والسطحة والورشة يشوفون نفس الملف، وانت تتابع كل خطوة." data-en="The insurer, the tow truck and the workshop see the same file, and you follow every step."></p><i></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. white: mask grows, headline reveals by word -->
+    <section class="maskzone" id="maskzone">
+      <div class="mask-stage">
+        <div class="mask-shape" id="maskShape"><img src="img/road.jpg" alt="" /><svg class="mask-tick" viewBox="0 0 64 64"><path d="M17 33l11 10 19-22"/></svg></div>
+      </div>
+    </section>
+    <section class="words-wrap">
+      <h2 class="words" id="words" data-ar="سرعة ودقّة ووضوح، من موقع الحادث إلى باب الورشة." data-en="Speed, accuracy and clarity, from the accident scene to the workshop door."></h2>
+    </section>
+
+    <!-- 5. white feature rows with line icons -->
+    <section class="features">
+      <div class="wrap">
+        <div class="feat reveal">
+          <svg viewBox="0 0 48 48"><path d="M24 5l16 6v12c0 10-7 17-16 20C15 40 8 33 8 23V11z"/><path d="M17 24l5 5 9-10"/></svg>
+          <div><b data-ar="سلامتك أول" data-en="Safety first"></b><p data-ar="أربع أسئلة تحدد هل تحتاج إسعاف أو دفاع مدني، وتنقل السيارة للكتف قبل أي شيء." data-en="Four questions decide whether you need an ambulance or civil defence, and move the car to the shoulder first."></p></div>
+        </div>
+        <div class="feat reveal">
+          <svg viewBox="0 0 48 48"><rect x="6" y="13" width="36" height="26" rx="5"/><circle cx="24" cy="26" r="7"/><path d="M17 13l3-5h8l3 5"/></svg>
+          <div><b data-ar="13 صورة بالترتيب الصح" data-en="13 shots, in the right order"></b><p data-ar="دليل على الشاشة لكل زاوية، ولوحات السيارتين، والمشهد كامل." data-en="On-screen guides for every angle, both plates and the whole scene."></p></div>
+        </div>
+        <div class="feat reveal">
+          <svg viewBox="0 0 48 48"><path d="M24 43s-14-12-14-23a14 14 0 0128 0c0 11-14 23-14 23z"/><circle cx="24" cy="20" r="5"/></svg>
+          <div><b data-ar="تتبع مباشر" data-en="Live tracking"></b><p data-ar="تشوف وصول السطحة بالدقيقة، وحالة الملف عند نجم والتأمين." data-en="See the tow truck arrive minute by minute, and the file's status at Najm and the insurer."></p></div>
+        </div>
+        <div class="feat reveal">
+          <svg viewBox="0 0 48 48"><path d="M30 8a9 9 0 00-11 11L7 31a4 4 0 006 6l12-12a9 9 0 0011-11l-6 6-5-1-1-5z"/></svg>
+          <div><b data-ar="مراحل الإصلاح والقطع" data-en="Repair stages and parts"></b><p data-ar="عروض قطع غيار من أكثر من مورد، و7 مراحل إصلاح تتابعها لين التسليم." data-en="Parts quotes from several suppliers, and 7 repair stages you follow until handover."></p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. voice assistant (pinned) -->
+    <section class="voice" id="voice">
+      <div class="voice-stage">
+        <div class="wrap voice-grid">
+          <div class="voice-orb"><canvas id="orb"></canvas><span class="voice-state" id="voiceState" data-ar="يتكلم" data-en="Speaking"></span></div>
+          <div class="voice-copy">
+            <span class="kicker" data-ar="المساعد الصوتي" data-en="Voice guide"></span>
+            <h2 data-ar="يكلمك بلهجتك، ويمشي معك البلاغ خطوة بخطوة." data-en="It speaks your dialect and walks you through the report."></h2>
+            <ol class="dialog" id="dialog"></ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. journey: pinned full-bleed slideshow with progress tabs -->
+    <section class="journey" id="journey">
+      <div class="journey-stage">
+        <div class="slides" id="slides"></div>
+        <div class="slide-card" id="slideCard"><b id="slideTitle"></b><p id="slideText"></p></div>
+        <div class="tabs" id="tabs"></div>
+      </div>
+    </section>
+
+    <!-- 8. download band -->
+    <section class="cta">
+      <div class="wrap cta-grid">
+        <div>
+          <h2 class="reveal" data-ar="جرّب تمّت على جوالك." data-en="Try Tammat on your phone."></h2>
+          <p class="reveal" data-ar="نسخة تجريبية للمعاينة على أندرويد. بعد التحميل افتح الملف واسمح بالتثبيت من هذا المصدر." data-en="A preview build for Android. After downloading, open the file and allow installs from this source."></p>
+          <a class="btn-solid reveal" data-apk href="#"><span data-ar="تحميل APK" data-en="Download APK"></span></a>
+        </div>
+        <div class="cta-cards">
+          <a class="ccard reveal" href="#apps" style="--img:url(img/capture.jpg)"><span data-ar="تطبيق السائق" data-en="Driver app"></span><b data-ar="بلاغ كامل في دقائق" data-en="A full report in minutes"></b><i>↗</i></a>
+          <a class="ccard reveal" href="#apps" style="--img:url(img/najm.jpg)"><span data-ar="إدارة نجم" data-en="Najm admin"></span><b data-ar="الحادث بثلاثي الأبعاد" data-en="The accident in 3D"></b><i>↗</i></a>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <div class="najdi-rule"></div>
-  <footer class="site">
+  <footer class="foot">
     <div class="wrap">
-      <a class="btn btn-primary" data-apk href="#" data-ar="تحميل تطبيق أندرويد" data-en="Download for Android"></a>
-      <p data-ar="تمّت نموذج أولي للمعاينة. أسماء نجم وشركات التأمين والورش تُستخدم لتوضيح مسار البلاغ فقط ولا تعني شراكة أو اعتماداً. قرار المسؤولية يصدر من نجم."
-         data-en="Tammat is a preview prototype. Najm, insurer and workshop names only illustrate the report flow and do not imply partnership or endorsement. Najm issues the liability decision."></p>
-      <p class="num">© 2026 Tammat</p>
+      <div class="foot-cols">
+        <div><span class="foot-h" data-ar="التطبيقات" data-en="Apps"></span><a href="#apps" data-ar="السائق" data-en="Driver"></a><a href="#apps" data-ar="إدارة نجم" data-en="Najm admin"></a><a href="#apps" data-ar="شركات التأمين" data-en="Insurers"></a><a href="#apps" data-ar="السطحات" data-en="Towing"></a><a href="#apps" data-ar="الورش والقطع" data-en="Workshops and parts"></a></div>
+        <div><span class="foot-h" data-ar="المنظومة" data-en="Platform"></span><a href="#voice" data-ar="المساعد الصوتي" data-en="Voice guide"></a><a href="#journey" data-ar="رحلة البلاغ" data-en="The journey"></a></div>
+        <div><span class="foot-h" data-ar="الطوارئ" data-en="Emergency"></span><a href="tel:997" class="num">997 · <span data-ar="الإسعاف" data-en="Ambulance"></span></a><a href="tel:998" class="num">998 · <span data-ar="الدفاع المدني" data-en="Civil defence"></span></a><a href="tel:993" class="num">993 · <span data-ar="المرور" data-en="Traffic police"></span></a></div>
+      </div>
+      <div class="foot-bottom">
+        <a class="logo" href="#top"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="19" fill="#2FBF71"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>تمّت</b></a>
+        <p data-ar="تمّت نموذج أولي للمعاينة. أسماء نجم وشركات التأمين والورش لتوضيح مسار البلاغ فقط ولا تعني شراكة أو اعتماداً. قرار المسؤولية يصدر من نجم." data-en="Tammat is a preview prototype. Najm, insurer and workshop names only illustrate the report flow and do not imply partnership or endorsement. Najm issues the liability decision."></p>
+        <small class="num">© 2026 Tammat</small>
+      </div>
     </div>
   </footer>
+
+  <a class="fab" data-apk href="#">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3v11.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3h2zM5 19h14v2H5z"/></svg>
+    <span data-ar="حمّل التطبيق" data-en="Get the app"></span>
+  </a>
 </body>
 </html>
