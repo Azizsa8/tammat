@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>تمّت · Tammat — بلاغ الحادث، خطوة بخطوة</title>
+  <meta name="description" content="Tammat: accident reporting for Saudi drivers, with Najm, insurers, towing and workshops in one flow. Download the Android app." />
+  <meta name="theme-color" content="#07140e" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='19' fill='%232FBF71'/%3E%3Cpath d='M17 33l11 10 19-22' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="landing.css" />
+  <!-- three.js for sections that need WebGL (import "three" in a section module) -->
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
+  <script type="module" src="landing.js"></script>
+</head>
+<body>
+  <div id="readbar"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#top">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4BE29A"/><stop offset=".5" stop-color="#2FBF71"/><stop offset="1" stop-color="#006C35"/></linearGradient></defs><rect width="64" height="64" rx="19" fill="url(#mg)"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>تمّت</span>
+    </a>
+    <div class="spacer"></div>
+    <nav>
+      <a href="#driver" hidden data-ar="السائق" data-en="Driver"></a>
+      <a href="#voice" hidden data-ar="المساعد الصوتي" data-en="Voice"></a>
+      <a href="#najm" hidden data-ar="إدارة نجم" data-en="Najm"></a>
+      <a href="#insurer" hidden data-ar="التأمين" data-en="Insurer"></a>
+      <a href="#towing" hidden data-ar="السطحة" data-en="Towing"></a>
+      <a href="#workshop" hidden data-ar="الصيانة والقطع" data-en="Workshop"></a>
+    </nav>
+    <button class="btn btn-ghost btn-sm" id="langBtn" type="button">EN</button>
+    <a class="btn btn-primary btn-sm" data-apk href="#" data-ar="حمّل التطبيق" data-en="Get the app"></a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow" data-ar="منصّة حوادث السيارات في المملكة" data-en="Car-accident platform for Saudi Arabia"></span>
+          <h1>تمّت<span class="latin">TAMMAT</span></h1>
+          <p class="lede" data-ar="من لحظة الحادث إلى استلام سيارتك: تطبيق يرشدك بالصوت، يصوّر الأدلة صح، ويوصل بلاغك لنجم وشركة التأمين والسطحة والورشة في مسار واحد واضح."
+             data-en="From the moment of the accident to getting your car back: an app that guides you by voice, captures the right evidence, and carries your report to Najm, your insurer, towing and the workshop in one clear flow."></p>
+          <div class="cta-row">
+            <a class="btn btn-primary" data-apk href="#">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v11.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6V3h2zM5 19h14v2H5z"/></svg>
+              <span data-ar="تحميل تطبيق أندرويد (APK)" data-en="Download for Android (APK)"></span>
+            </a>
+            <a class="btn btn-ghost" href="#driver" data-ar="شوف كيف يشتغل" data-en="See how it works"></a>
+          </div>
+          <div class="dl-meta" data-ar="نسخة تجريبية للمعاينة. بعد التحميل افتح الملف واسمح بالتثبيت من هذا المصدر."
+               data-en="Preview build. After downloading, open the file and allow installs from this source."></div>
+          <div class="qr-card">
+            <div id="qr"></div>
+            <small data-ar="تتصفح من الكمبيوتر؟ امسح الرمز بجوالك الأندرويد للتحميل مباشرة."
+                   data-en="On a computer? Scan with your Android phone to download."></small>
+          </div>
+        </div>
+
+        <div class="orbit" aria-hidden="true">
+          <div class="ring"></div><div class="ring r2"></div>
+          <div class="core">
+            <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="19" fill="url(#mg)"/><path d="M17 33l11 10 19-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <a class="node" href="#driver" style="--a:-90deg"><span><i>🚗</i><b data-ar="السائق" data-en="Driver"></b></span></a>
+          <a class="node" href="#voice" style="--a:-30deg"><span><i>🎙️</i><b data-ar="مساعد صوتي" data-en="Voice guide"></b></span></a>
+          <a class="node" href="#najm" style="--a:30deg"><span><i>⭐</i><b data-ar="إدارة نجم" data-en="Najm admin"></b></span></a>
+          <a class="node" href="#insurer" style="--a:90deg"><span><i>🛡️</i><b data-ar="التأمين" data-en="Insurer"></b></span></a>
+          <a class="node" href="#towing" style="--a:150deg"><span><i>🚛</i><b data-ar="السطحة" data-en="Towing"></b></span></a>
+          <a class="node" href="#workshop" style="--a:210deg"><span><i>🔧</i><b data-ar="الورشة والقطع" data-en="Workshop"></b></span></a>
+        </div>
+      </div>
+      <div class="scroll-hint" aria-hidden="true"></div>
+    </section>
+    <div class="najdi-rule"></div>
+
+    <!-- Ecosystem sections: each one is filled by its own module (see landing.js) -->
+    <section class="eco" id="driver" data-module="sections/driver.js"></section>
+    <section class="eco" id="voice" data-module="sections/voice.js"></section>
+    <section class="eco" id="najm" data-module="sections/najm.js"></section>
+    <section class="eco" id="insurer" data-module="sections/insurer.js"></section>
+    <section class="eco" id="towing" data-module="sections/towing.js"></section>
+    <section class="eco" id="workshop" data-module="sections/workshop.js"></section>
+  </main>
+
+  <div class="najdi-rule"></div>
+  <footer class="site">
+    <div class="wrap">
+      <a class="btn btn-primary" data-apk href="#" data-ar="تحميل تطبيق أندرويد" data-en="Download for Android"></a>
+      <p data-ar="تمّت نموذج أولي للمعاينة. أسماء نجم وشركات التأمين والورش تُستخدم لتوضيح مسار البلاغ فقط ولا تعني شراكة أو اعتماداً. قرار المسؤولية يصدر من نجم."
+         data-en="Tammat is a preview prototype. Najm, insurer and workshop names only illustrate the report flow and do not imply partnership or endorsement. Najm issues the liability decision."></p>
+      <p class="num">© 2026 Tammat</p>
+    </div>
+  </footer>
+</body>
+</html>

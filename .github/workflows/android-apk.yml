@@ -47,6 +47,8 @@ jobs:
           -validity 10000 -dname "CN=Tammat Debug,O=Tammat,C=SA"
 
       - name: Build debug APK
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew --no-configuration-cache :app:assembleDebug --stacktrace
@@ -62,7 +64,9 @@ jobs:
           name: tammat-apk
           path: apps/android/dist/tammat.apk
 
+      # Only main updates the public download; other branches keep the artifact above.
       - name: Publish download link
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
