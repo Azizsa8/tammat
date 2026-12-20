@@ -168,13 +168,23 @@ class VoiceAgent(private val vm: TammatViewModel) {
       } catch (e: Exception) {
         Log.e(TAG, "start failed", e)
         session = null
-        _ui.update {
-          it.copy(
-            status = VoiceStatus.ERROR,
-            errorMessage = if (isArabic) "ما قدرنا نشغّل المساعد. تأكد من الإنترنت وجرّب مرة ثانية." else "The assistant could not start. Check your connection and try again.",
-          )
-        }
+        _ui.update { it.copy(status = VoiceStatus.ERROR, errorMessage = startErrorMessage(e)) }
       }
+    }
+  }
+
+  /** Says what actually failed, so a setup problem is never shown as "no internet". */
+  private fun startErrorMessage(e: Throwable): String {
+    val chain = generateSequence(e) { it.cause }.joinToString(" | ") { "${it::class.simpleName}: ${it.message}" }
+    val text = chain.lowercase()
+    return when {
+      "app check" in text || "appcheck" in text || "unauthenticated" in text || "401" in text || "403" in text ->
+        if (isArabic) "المساعد غير مفعّل في هذه النسخة (تحقق التطبيق مرفوض). الإنترنت عندك سليم." else "The assistant is not enabled for this build (app verification was refused). Your internet is fine."
+      "unknownhost" in text || "unable to resolve" in text || "timeout" in text || "connect" in text && "refused" in text ->
+        if (isArabic) "ما قدرنا نوصل للخادم. تأكد من الإنترنت وجرّب مرة ثانية." else "Could not reach the server. Check your connection and try again."
+      "not found" in text || "404" in text || "model" in text ->
+        if (isArabic) "نموذج الصوت غير متاح حالياً. جرّب بعد شوي." else "The voice model is not available right now. Try again shortly."
+      else -> if (isArabic) "ما قدرنا نشغّل المساعد. جرّب مرة ثانية." else "The assistant could not start. Try again."
     }
   }
 
