@@ -47,6 +47,13 @@ import com.example.features.review.ReportSubmittedScreen
 import com.example.features.settings.DeveloperSettingsScreen
 import com.example.features.settings.SettingsScreen
 import com.example.features.vehicle.VehiclesScreen
+import com.example.features.workshops.WorkshopFinderScreen
+import com.example.domain.WorkshopDirectory
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.TammatViewModel
 import com.example.ui.components.ColdStartSplash
 import com.example.ui.components.EmptyState
@@ -75,6 +82,7 @@ object TammatRoutes {
   const val SETTINGS_VEHICLES = "settings/vehicles"
   const val SETTINGS_DEVELOPER = "settings/developer"
   const val NOT_FOUND = "not_found"
+  const val WORKSHOPS = "workshops?caseId={caseId}"
 
   fun reportCapture(caseId: String) = "report/capture/$caseId"
   fun reportDetails(caseId: String) = "report/details/$caseId"
@@ -83,10 +91,15 @@ object TammatRoutes {
   fun caseDetail(caseId: String) = "cases/$caseId"
   fun caseCoverage(caseId: String) = "cases/$caseId/coverage"
   fun caseRequestedCapture(caseId: String) = "cases/$caseId/requested-capture"
+  fun workshops(caseId: String? = null) = if (caseId == null) "workshops" else "workshops?caseId=$caseId"
 }
 
 @Composable
 fun TammatApp(viewModel: TammatViewModel) {
+  val appContext = LocalContext.current.applicationContext
+  LaunchedEffect(Unit) {
+    withContext(Dispatchers.IO) { runCatching { WorkshopDirectory.ensureLoaded(appContext) } }
+  }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -196,6 +209,7 @@ fun TammatApp(viewModel: TammatViewModel) {
                 onMarkAllRead = viewModel::markAllNotificationsRead,
                 onOpenNotifications = { navController.navigate(TammatRoutes.NOTIFICATIONS) },
                 onTowRequested = { viewModel.showToast(s.towRequestedToast) },
+                onOpenWorkshops = { navController.navigate(TammatRoutes.workshops()) { launchSingleTop = true } },
                 onRefresh = { viewModel.refresh(isInitial = false) },
               )
             }
@@ -226,6 +240,21 @@ fun TammatApp(viewModel: TammatViewModel) {
                     launchSingleTop = true
                   }
                 },
+                onOpenWorkshops = { targetId ->
+                  navController.navigate(TammatRoutes.workshops(targetId)) { launchSingleTop = true }
+                },
+              )
+            }
+
+            composable(
+              TammatRoutes.WORKSHOPS,
+              arguments = listOf(navArgument("caseId") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { entry ->
+              WorkshopFinderScreen(
+                caseId = entry.arguments?.getString("caseId"),
+                viewModel = viewModel,
+                useDialogForSheet = !isCompact,
+                onBack = { navController.popBackStack() },
               )
             }
 

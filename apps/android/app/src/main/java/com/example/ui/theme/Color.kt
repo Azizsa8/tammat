@@ -151,3 +151,16 @@ object SketchColors {
   val mapWaterDark = Color(0xFF181A1F)
   val mapGridDark = Color(0xFF2C3038)
 }
+
+/** Muted tones for workshop monograms: neutral marks, never a business's own colours. */
+val MonogramTones: List<Color> =
+  listOf(
+    Color(0xFF3E5C76),
+    Color(0xFF5B6C5D),
+    Color(0xFF7A5C61),
+    Color(0xFF5F5A86),
+    Color(0xFF4F6D7A),
+    Color(0xFF8C6A4F),
+    Color(0xFF55707A),
+    Color(0xFF6E6658),
+  )

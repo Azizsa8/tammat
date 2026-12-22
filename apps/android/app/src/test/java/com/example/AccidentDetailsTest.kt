@@ -43,7 +43,7 @@ class AccidentDetailsTest {
 
   @Test
   fun saudiInsurers_containsAll16AndSearchesBilingually() {
-    assertEquals(16, SaudiInsurers.all.size)
+    assertEquals(17, SaudiInsurers.all.size)
     assertNotNull(SaudiInsurers.findById("tawuniya"))
     assertNotNull(SaudiInsurers.findById("uca"))
     assertTrue(SaudiInsurers.search("bupa").any { it.id == "bupa" })

@@ -509,6 +509,47 @@ interface TammatStrings {
   val workshopEstDays: (Int) -> String
   val workshopChooseAction: String
   val workshopStartedToast: String
+  // Workshop directory
+  val homeQuickWorkshops: String
+  val workshopsTitle: String
+  val workshopsSubtitleNetwork: (String, Int) -> String
+  val workshopsSubtitleAll: (Int) -> String
+  val workshopsNetworkChip: (String) -> String
+  val workshopsAllChip: String
+  val workshopsSearchLabel: String
+  val workshopsSearchHint: String
+  val workshopsSortBest: String
+  val workshopsSortNearest: String
+  val workshopsSortServices: String
+  val workshopsSortName: String
+  val workshopsAllCities: String
+  val workshopsAnyService: String
+  val workshopsDistanceApprox: (Double) -> String
+  val workshopsNoDistance: String
+  val workshopsFromYou: String
+  val workshopsFromCity: (String) -> String
+  val workshopsUseLocation: String
+  val workshopsLocationOff: String
+  val workshopsApproxNote: String
+  val workshopsInNetwork: (String) -> String
+  val workshopsCertified: String
+  val workshopsCollision: String
+  val workshopsDirections: String
+  val workshopsChoose: String
+  val workshopsChooseLater: String
+  val workshopsServicesTitle: String
+  val workshopsLocationTitle: String
+  val workshopsWhyTitle: String
+  val workshopsCertifiedNote: String
+  val workshopsSourceNote: (String, String, String) -> String
+  val workshopsEmptyTitle: String
+  val workshopsEmptyBody: String
+  val workshopsNoNetwork: (String) -> String
+  val workshopsPeekTitle: (String) -> String
+  val workshopsPeekBody: String
+  val workshopsSeeAll: (Int) -> String
+  val workshopsResults: (Int) -> String
+  val workshopsMore: (Int) -> String
   // Repair progress
   val repairProgressTitle: String
   val repairStageReceived: String

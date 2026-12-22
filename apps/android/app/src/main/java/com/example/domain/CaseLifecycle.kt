@@ -168,7 +168,10 @@ object CaseLifecycle {
     )
 
   fun findWorkshop(id: String?): ApprovedWorkshop? =
-    id?.let { key -> approvedWorkshops.firstOrNull { it.id == key } }
+    id?.let { key ->
+      approvedWorkshops.firstOrNull { it.id == key }
+        ?: WorkshopDirectory.byId(key)?.let { WorkshopDirectory.toApproved(it) }
+    }
 
   fun needsDriverAction(state: CaseState): Boolean =
     state == CaseState.INFO_REQUESTED || state == CaseState.AWAITING_APPROVAL

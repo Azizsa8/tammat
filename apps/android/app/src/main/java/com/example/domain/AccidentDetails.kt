@@ -33,6 +33,7 @@ object SaudiInsurers {
       SaudiInsurer("amana", "أمانة", "Amana"),
       SaudiInsurer("enaya", "عناية السعودية", "Saudi Enaya"),
       SaudiInsurer("uca", "المتحدة للتأمين التعاوني", "United Cooperative Assurance"),
+      SaudiInsurer("aletihad", "الاتحاد للتأمين التعاوني", "Al Etihad Cooperative"),
     )
 
   fun findById(id: String): SaudiInsurer? = all.firstOrNull { it.id == id }

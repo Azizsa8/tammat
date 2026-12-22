@@ -67,6 +67,7 @@ import com.example.domain.TruthLevel
 import com.example.features.capture.loadThumbnailBitmap
 import com.example.features.vehicle.Car3D
 import com.example.features.vehicle.CarView
+import com.example.features.workshops.NetworkWorkshopsCard
 import com.example.i18n.TammatStrings
 import com.example.ui.components.FieldKind
 import com.example.ui.components.PrimaryButton
@@ -120,6 +121,9 @@ fun CaseTimelineTab(
   onApproveRepair: () -> Unit,
   onRejectRepair: (String, Int) -> Unit,
   onOpenDocuments: () -> Unit,
+  insurerAr: String? = null,
+  insurerEn: String? = null,
+  onOpenWorkshops: () -> Unit = {},
 ) {
   val c = TammatTheme.colors
   val s = TammatTheme.strings
@@ -144,10 +148,6 @@ fun CaseTimelineTab(
           isArabic = isArabic,
           onOpenDocuments = onOpenDocuments,
         )
-        WorkshopChoiceCard(
-          isArabic = isArabic,
-          onChooseWorkshop = onChooseWorkshop,
-        )
       }
       CaseState.IN_REPAIR -> {
         RepairProgressCard(
@@ -167,6 +167,18 @@ fun CaseTimelineTab(
         )
       }
       else -> Unit
+    }
+
+    // The insurer's certified network: where to repair, from the first day of an open case until a
+    // workshop is chosen (choosing itself opens once the assessment decision is out).
+    if (tammatCase.isActive && derived != CaseState.IN_REPAIR && derived != CaseState.AWAITING_APPROVAL) {
+      NetworkWorkshopsCard(
+        insurerAr = insurerAr,
+        insurerEn = insurerEn,
+        caseLocation = "${tammatCase.locationEn} ${tammatCase.locationAr}",
+        isArabic = isArabic,
+        onOpenAll = onOpenWorkshops,
+      )
     }
 
     // 2. Vertical lifecycle event log strictly from CaseMachine replay
@@ -412,116 +424,6 @@ private fun AssessmentResultCard(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun WorkshopChoiceCard(
-  isArabic: Boolean,
-  onChooseWorkshop: (ApprovedWorkshop) -> Unit,
-) {
-  val c = TammatTheme.colors
-  val s = TammatTheme.strings
-  var selectedId by remember { mutableStateOf(CaseLifecycle.approvedWorkshops.first().id) }
-  val selected = CaseLifecycle.findWorkshop(selectedId) ?: CaseLifecycle.approvedWorkshops.first()
-
-  TammatCard(testTag = "case_workshop_card") {
-    Text(text = s.workshopSectionTitle, style = TammatTheme.type.headline, color = c.ink)
-    Text(text = s.workshopSectionBody, style = TammatTheme.type.caption, color = c.ink2)
-    Spacer(Modifier.height(TammatTheme.spacing.sm))
-
-    // Minimal monochrome schematic map card with workshop pins
-    Box(
-      modifier =
-        Modifier.fillMaxWidth()
-          .height(132.dp)
-          .clip(RoundedCornerShape(TammatTheme.radius.control))
-          .background(c.surfaceSunken)
-          .border(BorderStroke(1.dp, c.line), RoundedCornerShape(TammatTheme.radius.control)),
-    ) {
-      Canvas(modifier = Modifier.fillMaxSize()) {
-        val dash = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
-        drawLine(c.line, Offset(0f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), strokeWidth = 2f)
-        drawLine(c.line, Offset(0f, size.height * 0.72f), Offset(size.width, size.height * 0.65f), strokeWidth = 2f, pathEffect = dash)
-        drawLine(c.line, Offset(size.width * 0.28f, 0f), Offset(size.width * 0.32f, size.height), strokeWidth = 2f)
-        drawLine(c.line, Offset(size.width * 0.68f, 0f), Offset(size.width * 0.64f, size.height), strokeWidth = 2f, pathEffect = dash)
-      }
-      CaseLifecycle.approvedWorkshops.forEachIndexed { idx, ws ->
-        val align =
-          when (idx) {
-            0 -> Alignment.CenterStart
-            1 -> Alignment.TopCenter
-            else -> Alignment.BottomEnd
-          }
-        val active = ws.id == selectedId
-        Surface(
-          shape = CircleShape,
-          color = if (active) c.action else c.surface,
-          border = BorderStroke(1.dp, if (active) c.action else c.ink3),
-          modifier = Modifier.align(align).padding(16.dp),
-        ) {
-          Icon(
-            Icons.Rounded.LocationOn,
-            contentDescription = if (isArabic) ws.nameAr else ws.nameEn,
-            tint = if (active) c.onAction else c.ink2,
-            modifier = Modifier.padding(6.dp).size(18.dp),
-          )
-        }
-      }
-    }
-
-    Spacer(Modifier.height(TammatTheme.spacing.sm))
-    Column(verticalArrangement = Arrangement.spacedBy(TammatTheme.spacing.xs)) {
-      CaseLifecycle.approvedWorkshops.forEach { ws ->
-        val active = ws.id == selectedId
-        Surface(
-          shape = RoundedCornerShape(TammatTheme.radius.control),
-          color = if (active) c.surfaceSunken else c.surface,
-          border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) c.ink else c.line),
-          onClick = { selectedId = ws.id },
-          modifier = Modifier.fillMaxWidth().testTag("workshop_option_${ws.id}"),
-        ) {
-          Column(modifier = Modifier.fillMaxWidth().padding(TammatTheme.spacing.sm)) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                text = if (isArabic) ws.nameAr else ws.nameEn,
-                style = TammatTheme.type.body.copy(fontWeight = FontWeight.Medium),
-                color = c.ink,
-                modifier = Modifier.weight(1f),
-              )
-              Tag(
-                text = if (ws.isAgency) s.workshopTagAgency else s.workshopTagIndependent,
-                tone = if (ws.isAgency) TagTone.SUCCESS else TagTone.NEUTRAL,
-              )
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(TammatTheme.spacing.sm),
-            ) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Icon(Icons.Rounded.Star, contentDescription = null, tint = c.warning, modifier = Modifier.size(14.dp))
-                Text(text = ws.rating.toString(), style = TammatTheme.type.micro, color = c.ink)
-              }
-              Text(text = s.workshopDistanceKm(ws.distanceKm), style = TammatTheme.type.micro, color = c.ink2)
-              Text(text = s.workshopEstDays(ws.estimatedDays), style = TammatTheme.type.micro, color = c.ink2)
-            }
-          }
-        }
-      }
-    }
-
-    Spacer(Modifier.height(TammatTheme.spacing.md))
-    PrimaryButton(
-      text = s.workshopChooseAction,
-      leadingIcon = Icons.Rounded.Build,
-      onClick = { onChooseWorkshop(selected) },
-      testTag = "workshop_choose_button",
-    )
   }
 }
 

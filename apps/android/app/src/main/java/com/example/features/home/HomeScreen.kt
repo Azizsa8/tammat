@@ -72,6 +72,7 @@ import com.example.features.vehicle.Car3D
 import com.example.features.vehicle.CarView
 import com.example.features.vehicle.carColorLabel
 import com.example.i18n.AppLanguage
+import com.example.features.workshops.NetworkWorkshopsCard
 import com.example.ui.DataLoadState
 import com.example.ui.TammatUiState
 import com.example.ui.components.CircleButton
@@ -107,6 +108,7 @@ fun HomeScreen(
   onOpenNotifications: (() -> Unit)? = null,
   onTowRequested: () -> Unit,
   onRefresh: () -> Unit,
+  onOpenWorkshops: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -262,6 +264,15 @@ fun HomeScreen(
                 StaggerItem(visible = revealStep >= 4, reducedMotion = reducedMotion) {
                   NextStepCard(isLoading = isInitialLoading, isError = isCardError, onRetry = onRefresh)
                 }
+                StaggerItem(visible = revealStep >= 4, reducedMotion = reducedMotion) {
+                  NetworkWorkshopsCard(
+                    insurerAr = state.driver?.insurerAr,
+                    insurerEn = state.driver?.insurerEn,
+                    caseLocation = state.activeCase?.let { "${it.locationEn} ${it.locationAr}" }.orEmpty(),
+                    isArabic = isArabic,
+                    onOpenAll = onOpenWorkshops,
+                  )
+                }
                 StaggerItem(visible = revealStep >= 5, reducedMotion = reducedMotion) {
                   LocationCard(
                     activeCase = state.activeCase,
@@ -321,6 +332,19 @@ fun HomeScreen(
               PartnerStrip(
                 insurerAr = state.driver?.insurerAr,
                 insurerEn = state.driver?.insurerEn,
+                modifier = Modifier.padding(horizontal = TammatTheme.spacing.lg),
+              )
+            }
+          }
+
+          item {
+            StaggerItem(visible = revealStep >= 4, reducedMotion = reducedMotion) {
+              NetworkWorkshopsCard(
+                insurerAr = state.driver?.insurerAr,
+                insurerEn = state.driver?.insurerEn,
+                caseLocation = state.activeCase?.let { "${it.locationEn} ${it.locationAr}" }.orEmpty(),
+                isArabic = isArabic,
+                onOpenAll = onOpenWorkshops,
                 modifier = Modifier.padding(horizontal = TammatTheme.spacing.lg),
               )
             }

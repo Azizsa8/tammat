@@ -67,6 +67,7 @@ fun CaseDetailScreen(
   useDialogForSheet: Boolean,
   onBack: () -> Unit,
   onOpenRequestedCamera: (String) -> Unit,
+  onOpenWorkshops: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   BackHandler(onBack = onBack)
@@ -239,6 +240,9 @@ fun CaseDetailScreen(
                 viewModel.rejectRepair(caseId, note, photoCount, s.approvalRejectedToast)
               },
               onOpenDocuments = { selectedTab = CaseDetailTab.DOCUMENTS },
+              insurerAr = uiState.driver?.insurerAr,
+              insurerEn = uiState.driver?.insurerEn,
+              onOpenWorkshops = { onOpenWorkshops(caseId) },
             )
 
           CaseDetailTab.EVIDENCE ->
