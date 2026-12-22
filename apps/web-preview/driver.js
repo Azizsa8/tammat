@@ -76,6 +76,7 @@ function home() {
         <div class="row between" style="margin-top:18px"><span class="cap num">${L("حتى", "Until")} ${me().validUntil}</span><span class="ic" style="width:28px;height:28px;border-radius:50%;background:var(--success-soft);color:var(--success);padding:6px">${icon("check", "", 2.6)}</span></div></div>
     </div>
     <div class="qa span">${[["phone", ["نجم", "Najm"], "najm"], ["truck", ["سطحة", "Tow"], "tow"], ["doc", ["المستندات", "Documents"], "docs"], ["siren", ["الطوارئ", "Emergency"], "emergency"]].map(([i, l, a]) => `<button class="press" data-a="${a}"><div class="ring"><div class="disc" ${a === "emergency" ? 'style="color:var(--danger)"' : ""}>${icon(i, "i24")}</div></div><span>${pick(l)}</span></button>`).join("")}</div>
+    ${wsPeek()}
     ${act ? `<div class="card col gap8"><h2 class="h-head">${L("الخطوة التالية", "Next step")}</h2><p class="body">${pick(TM.nextStepText(act))}</p></div>
     <div class="card col gap8"><div class="row between"><h2 class="h-head">${L("موقع الحادث", "Accident location")}</h2>${icon("pin", "i20")}</div><p class="body">${esc(pick(act.location))}</p><p class="cap">${TM.dt(act.details?.when || act.createdAt)}</p></div>` : ""}
   </div>`;
@@ -181,7 +182,7 @@ function renderOv(quiet) {
   const o = V.ov; if (!o) return; const host = $("#ov"); host.hidden = false;
   if (o.name === "camera") return; // camera manages its own DOM
   const sc = host.querySelector(".scroll"); const top = quiet && sc ? sc.scrollTop : 0;
-  const views = { report: flowView, case: caseView, notifs: notifsView, vehicles: vehiclesView };
+  const views = { report: flowView, case: caseView, notifs: notifsView, vehicles: vehiclesView, workshops: workshopsView };
   host.innerHTML = `<div class="flow"><div class="inner ${quiet ? "" : "slide-in"}">${views[o.name]()}</div></div>`;
   if (quiet && host.querySelector(".scroll")) host.querySelector(".scroll").scrollTop = top;
   afterOv();
@@ -640,9 +641,7 @@ function casePanel(c) {
       <p class="cap">${L("نجم يصدر قرار المسؤولية. التطبيق لا يحسب النسب.", "Najm issues the liability decision. The app doesn't compute percentages.")}</p></div>`;
     if (c.state === "decided") {
       if (c.workshopId) return assess + `<div class="card row gap12">${icon("hourglass", "i24")}<div class="col grow"><b>${esc(pick(TM.shop(c.workshopId).name))}</b><span class="cap">${L("بانتظار استلام الورشة لسيارتك", "Waiting for the workshop to receive your car")}</span></div></div>`;
-      const sel = V.pickShop;
-      return assess + `<div class="col gap12"><h2 class="h-head">${L("اختر ورشة معتمدة", "Choose an approved workshop")}</h2>${TM.WORKSHOPS.map((w) => `<button class="opt-card press ${sel === w.id ? "on" : ""}" data-a="pickShop" data-v="${w.id}"><span class="radio"></span><span class="col grow gap4"><b>${esc(pick(w.name))}</b><span class="cap">${esc(pick(w.area))}</span><span class="row gap8 wrap-row"><span class="tag ${w.tag === "agency" ? "info" : ""}">${w.tag === "agency" ? L("وكالة", "Agency") : L("مستقل", "Independent")}</span><span class="cap num">${w.km} ${L("كم", "km")} · ${L(`${w.days} أيام تقريبًا`, `about ${w.days} days`)} · ★ ${w.rating}</span></span></span></button>`).join("")}
-        <button class="btn press" data-a="chooseShop" data-v="${c.id}" ${sel ? "" : "disabled"}>${icon("wrench")}${L("اختيار الورشة", "Choose this workshop")}</button></div>`;
+      return assess + wsPeek(c.id);
     }
     if (c.state === "inRepair") return assess + repairProgress(c);
     if (c.state === "awaitingApproval") {
@@ -697,6 +696,157 @@ function bindCompare() {
 }
 
 /* ================= actions ================= */
+/* ================= certified workshops ================= */
+/* The MCC certified list, filtered by the insurer networks each insurer publishes. Distances are to the
+   district or city centre, not the shop, so they are shown as approximate. Same rules as the Android app. */
+const WSV = { net: undefined, q: "", city: "", svc: "", sort: "best", origin: null, note: "", caseId: null };
+const RIYADH = [24.7136, 46.6753];
+const MONO = ["#3E5C76", "#5B6C5D", "#7A5C61", "#5F5A86", "#4F6D7A", "#8C6A4F", "#55707A", "#6E6658"];
+const GENERIC = new Set(["شركة", "شركه", "مؤسسة", "مؤسسه", "موسسه", "ورشة", "ورشه", "مركز", "فرع", "مجمع", "مجموعة", "الشركة", "مصنع"]);
+const wsNetOf = () => (TM.WS.ins[me().insurer] ? me().insurer : null);
+const wsNet = () => (WSV.net === undefined ? wsNetOf() : WSV.net);
+const wsInsName = (id) => TM.insurerName(id) || pick([TM.WS.ins[id]?.ar, TM.WS.ins[id]?.en]) || id;
+const wsCollision = (w) => w.services.includes("body") && w.services.includes("paint");
+const wsAccepted = (w, net) => !net || w.acceptedBy.some((a) => a.insurer === net);
+const wsPlace = (w) => [w.district ? pick([w.district.ar, w.district.en]) : "", pick([w.city.ar, w.city.en])].filter(Boolean).join(L("، ", ", "));
+const wsSvc = (k) => pick([TM.WS.svc[k]?.ar || k, TM.WS.svc[k]?.en || k]);
+function wsKm(o, w) {
+  if (w.lat == null) return null;
+  const r = (x) => (x * Math.PI) / 180, dLat = r(w.lat - o[0]), dLng = r(w.lng - o[1]);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(r(o[0])) * Math.cos(r(w.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(a));
+}
+/* "Best match": nearness and collision capability (body + paint) first, breadth of services after. */
+function wsScore(w, km) {
+  const near = km == null ? 0 : 40 / (1 + km / 10);
+  return near + (wsCollision(w) ? 30 : 0) + Math.min(w.services.length, 13) * 1.5 + (w.geoPrecision === "district" ? 3 : 0);
+}
+function wsCityCentre(text) {
+  const t = (text || "").toLowerCase();
+  const w = (TM.WS.list || []).find((x) => x.lat != null && x.geoPrecision === "city" && ((x.city.en && t.includes(x.city.en.toLowerCase())) || (x.city.ar && t.includes(x.city.ar))));
+  return w ? { at: [w.lat, w.lng], label: pick([w.city.ar, w.city.en]) } : null;
+}
+function wsOrigin() {
+  if (WSV.origin) return { at: WSV.origin, mine: true };
+  const c = WSV.caseId ? TM.case(WSV.caseId) : activeCase();
+  const loc = c?.location, txt = !loc ? "" : typeof loc === "string" ? loc : Object.values(loc).join(" ");
+  const hit = c ? wsCityCentre(txt) : null;
+  return hit ? { at: hit.at, label: hit.label } : { at: RIYADH, label: L("الرياض", "Riyadh") };
+}
+function wsSearch(o, opt = {}) {
+  const net = opt.net !== undefined ? opt.net : wsNet(), q = (opt.q ?? WSV.q).trim().toLowerCase();
+  const city = opt.city ?? WSV.city, svc = opt.svc ?? WSV.svc, sort = opt.sort || WSV.sort;
+  const out = (TM.WS.list || []).filter((w) => wsAccepted(w, net) && (!city || w.city.en === city) && (!svc || w.services.includes(svc)) &&
+    (!q || w.name.toLowerCase().includes(q) || w.city.ar.includes(q) || w.city.en.toLowerCase().includes(q) || (w.district && (w.district.ar.includes(q) || w.district.en.toLowerCase().includes(q)))))
+    .map((w) => ({ w, km: wsKm(o, w) }));
+  const byKm = (a, b) => (a.km ?? 1e9) - (b.km ?? 1e9);
+  if (sort === "near") out.sort(byKm);
+  else if (sort === "svc") out.sort((a, b) => b.w.services.length - a.w.services.length || byKm(a, b));
+  else if (sort === "name") out.sort((a, b) => a.w.name.localeCompare(b.w.name, "ar"));
+  else out.sort((a, b) => wsScore(b.w, b.km) - wsScore(a.w, a.km));
+  return out;
+}
+function wsMono(w, size = 48) {
+  let h = 0; for (const ch of w.id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  const tone = MONO[Math.abs(h) % MONO.length];
+  const word = w.name.split(/[\s\-()]+/).find((x) => x.length > 1 && !GENERIC.has(x)) || w.name;
+  const letter = (word.replace(/^[ال]+/, "") || word)[0];
+  return `<span class="wsmono" style="--s:${size}px;--tone:${tone}" aria-hidden="true"><b>${esc(letter)}</b>${w.acceptedBy.length ? `<i>${icon("check", "", 3)}</i>` : ""}</span>`;
+}
+const wsKmTag = (km) => `<span class="wskm num">${km == null ? L("بدون موقع", "No location") : km < 0.5 ? L("نفس المنطقة", "Same area") : `≈ ${km < 10 ? km.toFixed(1) : Math.round(km)} ${L("كم", "km")}`}</span>`;
+function wsRow({ w, km }, netName) {
+  const extra = w.services.filter((k) => !(wsCollision(w) && (k === "body" || k === "paint")));
+  const rest = extra.length - 2;
+  return `<button class="card tap wsrow" data-a="wsOpen" data-v="${w.id}">${wsMono(w)}
+    <span class="col grow gap4" style="min-width:0"><b class="wsname">${esc(w.name)}</b><span class="cap row gap4">${icon("pin", "i14")}${esc(wsPlace(w))}</span>
+      <span class="chips">${netName && w.acceptedBy.length ? `<span class="tag ok">${L(`ضمن شبكة ${netName}`, `In ${netName} network`)}</span>` : ""}${wsCollision(w) ? `<span class="tag ink">${icon("wrench", "i14")}${L("سمكرة ودهان", "Body & paint")}</span>` : ""}${extra.slice(0, 2).map((k) => `<span class="tag">${esc(wsSvc(k))}</span>`).join("")}${rest > 0 ? `<span class="tag">+${rest}</span>` : ""}</span></span>
+    ${wsKmTag(km)}</button>`;
+}
+/* Home and case: the insurer network's three best matches, and the way into the finder. */
+function wsPeek(caseId = "") {
+  if (!TM.WS.list) return "";
+  const net = wsNetOf(), name = net ? wsInsName(net) : "";
+  const top = wsSearch(wsOrigin().at, { net, q: "", city: "", svc: "", sort: "best" }).slice(0, 3);
+  const count = (TM.WS.list || []).filter((w) => wsAccepted(w, net)).length;
+  return `<div class="card col gap12 span wspeek"><div class="row gap8">${icon("shieldCheck", "i20")}<h2 class="h-head">${net ? L(`ورش شبكة ${name}`, `${name} network workshops`) : L("ورش معتمدة", "Certified workshops")}</h2></div>
+    <p class="small">${L("الأنسب لإصلاح الحادث، من الورش المعتمدة اللي تقبلها شركة تأمينك.", "Best suited for accident repair, from certified workshops your insurer accepts.")}</p>
+    <div class="col gap12">${top.map(({ w, km }) => `<button class="row gap12 press wsmini" data-a="workshops" data-v="${caseId}" data-open="${w.id}">${wsMono(w, 40)}<span class="col grow" style="min-width:0"><b class="small ink wsname">${esc(w.name)}</b><span class="cap">${esc(wsPlace(w))}</span></span>${wsKmTag(km)}</button>`).join("")}</div>
+    <button class="btn ghost press" data-a="workshops" data-v="${caseId}">${icon("search")}${L(`اعرض الكل (${count})`, `See all (${count})`)}</button></div>`;
+}
+function workshopsView() {
+  if (!TM.WS.list) return `<div class="row between">${backBtn("wsBack")}<h1 class="h-title">${L("ورش معتمدة", "Certified workshops")}</h1><span style="width:44px"></span></div><div class="empty"><span class="spin"></span></div>`;
+  const net = wsNet(), netName = net ? wsInsName(net) : null, o = wsOrigin(), list = wsSearch(o.at);
+  const total = TM.WS.list.length, inNet = TM.WS.list.filter((w) => wsAccepted(w, net)).length;
+  const policy = wsNetOf(), cities = {};
+  TM.WS.list.filter((w) => wsAccepted(w, net)).forEach((w) => { cities[w.city.en] = cities[w.city.en] || { n: 0, ar: w.city.ar }; cities[w.city.en].n++; });
+  const chip = (a, v, on, label) => `<button class="chip press ${on ? "on" : ""}" data-a="${a}" data-v="${esc(v)}">${label}</button>`;
+  const nets = [...(policy ? [policy] : []), ...Object.keys(TM.WS.ins).filter((k) => k !== policy)];
+  return `<div class="row between">${backBtn("wsBack")}<div class="t" style="text-align:center"><h1 class="h-title">${L("ورش معتمدة", "Certified workshops")}</h1><p class="cap">${netName ? L(`${inNet} ورشة ضمن شبكة ${netName}`, `${inNet} workshops in the ${netName} network`) : L(`${total} ورشة معتمدة في المملكة`, `${total} certified workshops across the Kingdom`)}</p></div><span style="width:44px"></span></div>
+  <div class="scroll"><div class="col gap12" style="padding-bottom:28px">
+    <div class="wshero"><span class="row gap8 cap">${icon("shieldCheck", "i18")}${netName ? L(`شبكة ${netName}`, `${netName} network`) : L("كل الورش المعتمدة", "All certified")}</span>
+      <div class="row gap8" style="align-items:baseline"><span class="num wsbig">${inNet}</span><span>${L("ورشة معتمدة", "certified workshops")}</span></div>
+      <div class="row gap24"><span class="col"><b class="num">${Object.keys(cities).length}</b><span class="cap">${L("مدينة", "cities")}</span></span><span class="col"><b class="num">${total}</b><span class="cap">${L("في قائمة الاعتماد", "on the certified list")}</span></span></div></div>
+    <div class="field"><label for="wsQ">${L("بحث", "Search")}</label><input id="wsQ" type="search" value="${esc(WSV.q)}" placeholder="${L("اسم الورشة أو الحي أو المدينة", "Workshop, district or city")}" autocomplete="off"></div>
+    <div class="chips scroll">${nets.map((k) => chip("wsNet", k, net === k, L(`شبكة ${wsInsName(k)}`, `${wsInsName(k)} network`))).join("")}${chip("wsNet", "", net === null, L("كل الورش المعتمدة", "All certified"))}</div>
+    <div class="chips scroll">${[["best", ["الأنسب", "Best match"]], ["near", ["الأقرب", "Nearest"]], ["svc", ["أكثر خدمات", "Most services"]], ["name", ["حسب الاسم", "A to Z"]]].map(([k, l]) => chip("wsSort", k, WSV.sort === k, pick(l))).join("")}</div>
+    <div class="chips scroll">${chip("wsCity", "", !WSV.city, L("كل المدن", "All cities"))}${Object.entries(cities).sort((a, b) => b[1].n - a[1].n).map(([en, c]) => chip("wsCity", en, WSV.city === en, `${esc(pick([c.ar, en]))} <span class="n num">${c.n}</span>`)).join("")}</div>
+    <div class="chips scroll">${chip("wsSvc", "", !WSV.svc, L("كل الخدمات", "Any service"))}${Object.keys(TM.WS.svc).map((k) => chip("wsSvc", k, WSV.svc === k, esc(wsSvc(k)))).join("")}</div>
+    <div class="row gap8 between"><span class="row gap6 small ink">${icon(o.mine ? "target" : "pin", "i18")}${o.mine ? L("المسافة من موقعك", "Distance from you") : L(`المسافة من وسط ${o.label}`, `Distance from central ${o.label}`)}</span>${o.mine ? "" : `<button class="chip press" data-a="wsLocate">${icon("target", "i16")}${L("استخدم موقعي", "Use my location")}</button>`}</div>
+    ${WSV.note ? `<p class="cap" style="color:var(--warning)">${WSV.note}</p>` : ""}
+    <p class="cap">${L("المسافات تقريبية: نحسبها من وسط الحي أو المدينة، مو من باب الورشة. الاتجاهات تفتح الخريطة على اسم الورشة.", "Distances are approximate: measured to the district or city centre, not the workshop door. Directions open the map on the workshop name.")}</p>
+    <p class="cap" id="wsCount">${L(`${list.length} نتيجة`, `${list.length} results`)}</p>
+    <div class="col gap12" id="wsList">${wsListHTML(list, netName)}</div>
+  </div></div>`;
+}
+function wsListHTML(list, netName) {
+  if (!list.length) return `<div class="card empty"><div class="halo-s">${icon("search")}</div><h2 class="h-head">${L("ما فيه ورش تطابق البحث", "No workshops match")}</h2><p class="small">${L("جرّب مدينة ثانية، أو اعرض كل الورش المعتمدة.", "Try another city, or show every certified workshop.")}</p><button class="btn ghost press" data-a="wsReset">${L("كل الورش المعتمدة", "All certified")}</button></div>`;
+  return list.slice(0, 80).map((r) => wsRow(r, netName)).join("") + (list.length > 80 ? `<p class="cap" style="text-align:center">${L(`أول 80 من ${list.length}. ضيّق البحث بالمدينة أو الخدمة.`, `First 80 of ${list.length}. Narrow by city or service.`)}</p>` : "");
+}
+function wsDetail(id) {
+  const w = TM.WS.byId[id]; if (!w) return;
+  const km = wsKm(wsOrigin().at, w), c = WSV.caseId ? TM.case(WSV.caseId) : null;
+  const canChoose = c && c.state === "decided" && !c.workshopId;
+  const q = encodeURIComponent([w.name, w.district?.ar, w.city.ar].filter(Boolean).join(" "));
+  TM.sheet(`<div class="row gap12" style="align-items:center">${wsMono(w, 60)}<div class="col grow gap6"><h2 class="h-head">${esc(w.name)}</h2><span class="cap">${esc(wsPlace(w))}</span><span class="row gap8"><span class="tag ok">${icon("check", "i14", 2.6)}${L("معتمدة", "Certified")}</span>${wsKmTag(km)}</span></div></div>
+    <div class="col gap8" style="margin-top:16px"><b class="small ink">${L("الخدمات", "Services")}</b><div class="chips">${w.services.map((k) => `<span class="tag">${esc(wsSvc(k))}</span>`).join("")}</div></div>
+    <div class="col gap8" style="margin-top:16px"><b class="small ink">${L("ليش تظهر هنا", "Why it is listed")}</b><p class="small">${L("مدرجة في قائمة الورش المعتمدة على vsafety.sa.", "Listed on the certified workshops register at vsafety.sa.")}</p>
+      ${w.acceptedBy.map((a) => { const n = wsInsName(a.insurer), src = TM.WS.ins[a.insurer]?.source || ""; return `<p class="small">${L(`قائمة ${n} المنشورة (${esc(src)}) فيها «${esc(a.source)}»، وهذي من نفس الجهة. تأكد مع ${n} قبل ما تودّي السيارة.`, `${n}'s published list (${esc(src)}) includes "${esc(a.source)}", and this branch belongs to the same business. Confirm with ${n} before taking the car in.`)}</p>`; }).join("")}</div>
+    <div class="col gap12" style="margin-top:18px"><a class="btn ghost press" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener" style="text-decoration:none">${icon("road")}${L("الاتجاهات", "Directions")}</a>
+      ${canChoose ? `<button class="btn press" data-a="wsChoose" data-v="${w.id}" data-close>${icon("wrench")}${L("اختر هذه الورشة", "Choose this workshop")}</button>` : c && c.state !== "decided" && !c.workshopId ? `<p class="cap">${L("تقدر تختار الورشة بعد ما يصدر قرار التقييم.", "You can choose a workshop once the assessment decision is out.")}</p>` : ""}</div>`);
+}
+const WSA = {
+  workshops: (v, el) => {
+    WSV.caseId = v || null; WSV.origin = WSV.origin || null; openOv("workshops");
+    const open = el?.dataset?.open;
+    TM.loadWorkshops().then(() => { if (V.ov?.name === "workshops") { renderOv(true); if (open) wsDetail(open); } });
+  },
+  wsBack: () => { if (WSV.caseId) openOv("case", { id: WSV.caseId }); else closeOv(); },
+  wsOpen: (v) => wsDetail(v),
+  wsNet: (v) => { WSV.net = v || null; WSV.city = ""; renderOv(true); },
+  wsSort: (v) => { WSV.sort = v; renderOv(true); },
+  wsCity: (v) => { WSV.city = v; renderOv(true); },
+  wsSvc: (v) => { WSV.svc = v; renderOv(true); },
+  wsReset: () => { WSV.net = null; WSV.city = ""; WSV.svc = ""; WSV.q = ""; renderOv(true); },
+  wsLocate: (v, el) => {
+    el.innerHTML = `<span class="spin"></span>${L("جارٍ تحديد الموقع", "Locating")}`;
+    const fail = () => { WSV.note = L("ما قدرنا نحدد موقعك، نحسب من وسط المدينة.", "Could not get your location, measuring from the city centre."); renderOv(true); };
+    if (!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition((p) => { WSV.origin = [p.coords.latitude, p.coords.longitude]; WSV.note = ""; WSV.sort = "near"; renderOv(true); }, fail, { timeout: 8000, maximumAge: 120000 });
+  },
+  wsChoose: (v) => {
+    const c = TM.case(WSV.caseId), w = TM.WS.byId[v]; if (!c || !w) return;
+    TM.rememberShop(w); c.workshopId = w.id; c.updatedAt = TM.nowISO();
+    TM.db.events.push({ id: TM.uid("ev"), caseId: c.id, ev: "workshopChosen", role: "driver", at: c.updatedAt, truth: "reported", note: w.id });
+    TM.save(); TM.toast(L("اختيرت الورشة", "Workshop chosen"), "wrench"); openOv("case", { id: c.id });
+  },
+};
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "wsQ") return;
+  WSV.q = e.target.value; const net = wsNet(), list = wsSearch(wsOrigin().at);
+  $("#wsList").innerHTML = wsListHTML(list, net ? wsInsName(net) : null);
+  $("#wsCount").textContent = L(`${list.length} نتيجة`, `${list.length} results`);
+});
+
 const A = {
   tab: (v) => { V.tab = v; render(); $("#scr").scrollTop = 0; },
   report: () => startReport(), resume: () => { if (D.step === "camera") openCamera("report"); else openOv("report"); },
@@ -788,6 +938,7 @@ const A = {
   copyCaseRef: async (v) => { try { await navigator.clipboard.writeText(v); } catch (e) {} TM.toast(L("نُسخ رقم المرجع", "Reference copied"), "copy"); },
   withdraw: (v) => { TM.act(v, "withdraw", "driver"); TM.toast(L("سُحب البلاغ", "Report withdrawn")); },
 };
+Object.assign(A, WSA);
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (!f) return; if (el.tagName === "A" && !el.getAttribute("href")) e.preventDefault(); f(el.dataset.v, el, e);
@@ -826,6 +977,7 @@ TM.on((src) => {
 /* ================= boot ================= */
 const hide = TM.splash(TM.L("بلاغ الحادث في دقائق", "Accident reports in minutes"));
 TM.pwa();
+TM.loadWorkshops().then(() => { if (!V.ov) render(true); });
 TM.ready.then(() => { V._lastStates = Object.fromEntries(myCases().map((c) => [c.id, c.state])); render(); setTimeout(() => hide?.(), 1300); });
 setInterval(() => { if (!V.ov && !document.hidden) render(true); }, 60000); // keep relative times fresh
 })();

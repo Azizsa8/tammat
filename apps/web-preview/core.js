@@ -312,7 +312,20 @@ TM.WORKSHOPS = [
   { id: "ws-3", name: ["مركز الجزيرة لإصلاح المركبات", "Al Jazeera Vehicle Repair"], tag: "independent", km: 7.9, days: 4, rating: 4.4, area: ["حي الملز، الرياض", "Al Malaz, Riyadh"] },
 ];
 TM.person = (id) => TM.TEAM.find((p) => p.id === id);
-TM.shop = (id) => TM.WORKSHOPS.find((w) => w.id === id);
+/* Certified workshop directory (workshops.json, built by apps/android/tools/workshops/build.py). */
+TM.WS = { list: null, ins: {}, svc: {}, byId: {}, p: null };
+TM.loadWorkshops = () => TM.WS.p || (TM.WS.p = fetch("workshops.json").then((r) => r.json()).then((d) => {
+  TM.WS.list = d.workshops; TM.WS.ins = d.insurers || {}; TM.WS.svc = d.services || {};
+  TM.WS.byId = Object.fromEntries(d.workshops.map((w) => [w.id, w])); return TM.WS;
+}).catch(() => { TM.WS.p = null; return null; }));
+const wsNames = () => { try { return JSON.parse(TM.ls.get("tm.wsnames", "{}")) || {}; } catch (e) { return {}; } };
+/* A chosen directory workshop is remembered by name, so the case and the admin portal can show it. */
+TM.rememberShop = (w) => {
+  const m = wsNames();
+  m[w.id] = { name: [w.name, w.name], area: [[w.district?.ar, w.city.ar].filter(Boolean).join("، "), [w.district?.en, w.city.en].filter(Boolean).join(", ")] };
+  TM.ls.set("tm.wsnames", JSON.stringify(m));
+};
+TM.shop = (id) => TM.WORKSHOPS.find((w) => w.id === id) || wsNames()[id] || (id ? { name: ["ورشة معتمدة", "Certified workshop"], area: ["", ""] } : undefined);
 
 /* ---------- local data store shared by the driver app and the administration portal ---------- */
 const KEY = "tm.db.v3";
