@@ -23,7 +23,12 @@ export async function createCore({
   const events = await store.readLines("events.jsonl");
   let seq = events.at(-1)?.seq || 0;
   let outbox = await store.readJson("outbox.json", []);
-  const notify = notifier || ((msg) => store.appendLine("notifications.jsonl", msg));
+  // Without a real SMS or WhatsApp sender, messages go to a local file with the claim link and phone
+  // number removed, so no file on disk can be used to open a driver's claim.
+  const notify = notifier || ((msg) => store.appendLine("notifications.jsonl", {
+    ...msg, to: msg.to.slice(0, 6) + "****" + msg.to.slice(-2), text: msg.text.replace(/tmd_[^\s&]+/g, "[link token removed]"),
+  }));
+  if (!notifier) console.warn("core: no SMS/WhatsApp sender set; drivers will not receive claim links");
 
   // ---------- events: one log, a per-org feed, webhooks and driver messages ----------
 
@@ -49,7 +54,10 @@ export async function createCore({
     if (delivering) return delivering;
     delivering = (async () => {
       const t = now();
-      for (const job of outbox.filter((j) => !j.failed && j.nextAt <= t)) {
+      // Each organisation's deliveries run on their own, in order, so a slow app can't hold up the others.
+      const byOrg = new Map();
+      for (const job of outbox.filter((j) => !j.failed && j.nextAt <= t)) (byOrg.get(job.orgId) || byOrg.set(job.orgId, []).get(job.orgId)).push(job);
+      await Promise.all([...byOrg.values()].map(async (jobs) => { for (const job of jobs) {
         const org = orgs.get(job.orgId), ev = events.find((e) => e.id === job.eventId);
         if (!org?.webhook || !ev) { job.done = true; continue; }
         const body = JSON.stringify({ id: ev.id, type: ev.type, claimId: ev.claimId, occurredAt: ev.at, data: ev.data });
@@ -66,7 +74,8 @@ export async function createCore({
         if (ok) job.done = true;
         else if (job.attempts >= BACKOFF_S.length) Object.assign(job, { failed: true, lastError: error });
         else Object.assign(job, { nextAt: new Date(Date.parse(t) + BACKOFF_S[job.attempts] * 1000).toISOString(), lastError: error });
-      }
+        if (!ok) break; // keep this org's order: later events wait for the retry
+      } }));
       outbox = outbox.filter((j) => !j.done);
       await store.writeJson("outbox.json", outbox);
     })().finally(() => { delivering = null; });
@@ -94,8 +103,9 @@ export async function createCore({
   // ---------- Najm issues an accident; Core opens one claim per car ----------
 
   function resolveInsurer(ref) {
-    const r = String(ref || "").toLowerCase();
-    return orgs.list("insurer").find((o) => o.id === ref || (o.settings?.code || "").toLowerCase() === r);
+    if (typeof ref !== "string" || !ref.trim()) return null;
+    const r = ref.trim().toLowerCase();
+    return orgs.list("insurer").find((o) => o.id === ref.trim() || (o.settings?.code && o.settings.code.toLowerCase() === r));
   }
 
   async function issueAccident(actor, p) {
@@ -257,7 +267,11 @@ export async function createCore({
     if (a === "claims" && b && c2 === "audit" && m === "GET") {
       const c = store.claims.get(b);
       if (!c || !canSee(actor, c) || !["insurer", "driver"].includes(actor.type)) fail(404, "claim_not_found", "No audit log for this claim is visible to you.", "Ask the insurer for it.");
-      return { body: { claimId: c.id, intact: auditIntact(c), entries: c.audit } };
+      // The insurer sees every entry in full. The driver sees every step and its hash, and the
+      // details only of steps the driver, Najm or Core took (no supplier prices, no internal notes).
+      const entries = actor.type === "insurer" ? c.audit : c.audit.map(({ seq, at, actor: who, action, prevHash, hash, payload }) =>
+        ({ seq, at, actor: { type: who.type }, action, prevHash, hash, ...(["driver", "najm", "core"].includes(who.type) ? { payload } : {}) }));
+      return { body: { claimId: c.id, intact: auditIntact(c), entries } };
     }
     if (a === "claims" && b && c2 === "actions" && d && m === "POST") {
       return { body: await act(actor, b, d, await readBody(req), req.headers["if-match"]) };
@@ -290,7 +304,7 @@ export async function createCore({
   }
 
   async function handler(req, res) {
-    const url = new URL(req.url, "http://core");
+    const url = URL.canParse(req.url, "http://core") ? new URL(req.url, "http://core") : null;
     const origin = req.headers.origin;
     const cors = origin && config.corsOrigins.includes(origin);
     const send = (status, body) => {
@@ -303,6 +317,8 @@ export async function createCore({
         res.writeHead(204, { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, PUT", "Access-Control-Allow-Headers": "Authorization, Content-Type, If-Match", "Access-Control-Max-Age": "600", Vary: "Origin" });
         return res.end();
       }
+      if (!url) fail(400, "bad_url", "The request address could not be read.", "Check the path and try again.");
+      await orgs.refresh();
       if (url.pathname === "/v1/health") return send(200, { ok: true, claims: store.claims.size, orgs: orgs.list().length });
       if (!url.pathname.startsWith("/v1/")) fail(404, "not_found", "This address is not part of the Core API.", "API paths start with /v1/.");
       const actor = authenticate(req);

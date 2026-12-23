@@ -23,15 +23,27 @@ function checkWebhookUrl(raw, allowLocal) {
 }
 
 export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
-  let orgs = [];
-  const save = () => store.writeJson("orgs.json", orgs);
+  let orgs = [], mtime = 0;
+  // The admin tool (admin.mjs) writes orgs.json from another process. Re-read it when it changes,
+  // so a rotated or disabled key stops working at once, and before every write, so a write here
+  // can't put back an old key.
+  const refresh = async () => {
+    const m = await store.mtime("orgs.json");
+    if (m !== mtime) { orgs = await store.readJson("orgs.json", []); mtime = m; }
+  };
+  const save = async () => { await store.writeJson("orgs.json", orgs); mtime = await store.mtime("orgs.json"); };
   const get = (id) => orgs.find((o) => o.id === id);
   return {
-    async load() { orgs = await store.readJson("orgs.json", []); },
+    load: refresh,
+    refresh,
     list: (type) => orgs.filter((o) => !o.disabled && (!type || o.type === type)),
     get,
     async create({ type, name, settings = {} }) {
       if (!ORG_TYPES.includes(type)) fail(400, "bad_field", `type must be one of: ${ORG_TYPES.join(", ")}.`, "Pick an organisation type.");
+      await refresh();
+      const code = settings.code ? String(settings.code).trim() : "";
+      if (type === "insurer" && code && orgs.some((o) => o.type === "insurer" && (o.settings?.code || "").toLowerCase() === code.toLowerCase()))
+        fail(409, "code_taken", `Another insurer already uses the code ${code}.`, "Pick a different code.");
       if (!name || String(name).length > 120) fail(400, "bad_field", "name is missing or too long.", "Give the organisation a name up to 120 characters.");
       const id = `${type}-${hex(4)}`, key = `tmk_${id}.${hex(24)}`;
       const org = { id, type, name: String(name), settings, keyHash: sha256(key), createdAt: new Date().toISOString() };
@@ -40,6 +52,7 @@ export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
       return { org, key };
     },
     async rotateKey(id) {
+      await refresh();
       const o = get(id);
       if (!o) fail(404, "org_not_found", "No organisation has this id.", "List organisations to find the id.");
       const key = `tmk_${id}.${hex(24)}`;
@@ -48,6 +61,7 @@ export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
       return key;
     },
     async update(id, patch) {
+      await refresh();
       const o = get(id);
       if (!o) fail(404, "org_not_found", "No organisation has this id.", "List organisations to find the id.");
       Object.assign(o, patch);
@@ -56,6 +70,7 @@ export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
     },
     // A new signing secret every time the address is set; it is returned once.
     async setWebhook(id, url) {
+      await refresh();
       const o = get(id);
       const href = checkWebhookUrl(url, allowLocalWebhooks);
       const secret = `whsec_${hex(24)}`;

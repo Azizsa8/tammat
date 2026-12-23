@@ -34,13 +34,17 @@ export function postWebhook(rawUrl, headers, body, { allowLocal = false, timeout
     if (opts && opts.all) return cb(null, [pick]);
     cb(null, pick.address, pick.family);
   });
+  // The status code is all Core needs: it settles as soon as it arrives and drops the body.
+  // A hard deadline covers the lookup, the connection and a server that answers very slowly.
   return new Promise((resolve, reject) => {
-    const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(u, { method: "POST", headers: { ...headers, "Content-Length": Buffer.byteLength(body) }, lookup, timeout: timeoutMs }, (res) => {
-      res.resume();
-      res.on("end", () => resolve(res.statusCode));
+    let done = false;
+    const finish = (fn, v) => { if (!done) { done = true; clearTimeout(timer); fn(v); } };
+    const req = (u.protocol === "https:" ? httpsRequest : httpRequest)(u, { method: "POST", headers: { ...headers, "Content-Length": Buffer.byteLength(body) }, lookup }, (res) => {
+      finish(resolve, res.statusCode);
+      res.destroy();
     });
-    req.on("timeout", () => req.destroy(new Error("webhook timed out")));
-    req.on("error", reject);
+    const timer = setTimeout(() => { req.destroy(); finish(reject, new Error("webhook timed out")); }, timeoutMs);
+    req.on("error", (e) => finish(reject, e));
     req.end(body);
   });
 }

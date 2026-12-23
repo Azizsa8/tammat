@@ -1,4 +1,6 @@
 // End-to-end test of Tammat Core over HTTP: every party uses its own key, as a separate app would.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -272,4 +274,39 @@ test("webhook addresses: private targets are refused, including after DNS", asyn
     assert.equal((await call(K.ins, "PUT", "/v1/webhook", { url })).s, 400, url);
   await assert.rejects(postWebhook("https://localhost/h", {}, "{}"), /private/);
   await assert.rejects(postWebhook("http://example.com/h", {}, "{}"), /https/);
+});
+
+test("security fixes: audit view, tow view, key rotation, insurer codes, bad URLs", async () => {
+  // Driver's audit log: every step, but no supplier prices.
+  const da = (await call(driverToken(claimId), "GET", `/v1/claims/${claimId}/audit`)).j;
+  assert.equal(da.intact, true);
+  assert.ok(da.entries.some((e) => e.action === "rfq.quote"));
+  assert.ok(!JSON.stringify(da).includes("1400"), "the driver never sees supplier quotes");
+  // Tow companies see an open job without the driver's details.
+  const r = await call(K.najm, "POST", "/v1/accidents", accident("NJ-3", [[0, "comprehensive", "EEE5", "0505555555"], [100, "comprehensive", "FFF6", "0506666666"]]));
+  const id = r.j.claims[0].id, d = driverToken(id);
+  await act(d, id, "tow.request", { pickup: "Olaya St, Riyadh" });
+  const open = JSON.stringify((await call(K.tow, "GET", `/v1/claims/${id}`)).j);
+  assert.ok(!open.includes("+96650") && !open.includes("EEE5"), "no phone or plate before accepting");
+  await act(K.tow, id, "tow.accept", { etaMinutes: 20 });
+  assert.equal((await call(K.tow, "GET", `/v1/claims/${id}`)).j.driver.phone, "+966505555555");
+  // A key rotated by the admin tool (another process) stops working at once.
+  const { openStore } = await import("../lib/store.mjs");
+  const { orgRegistry } = await import("../lib/orgs.mjs");
+  const other = orgRegistry(await openStore(dir)); await other.load();
+  await new Promise((res) => setTimeout(res, 20));
+  const newKey = await other.rotateKey(ID.tow);
+  assert.equal((await call(K.tow, "GET", "/v1/claims")).s, 401);
+  assert.equal((await call(newKey, "GET", "/v1/claims")).s, 200);
+  // Insurer codes are unique, and an empty insurer never matches.
+  await assert.rejects(core.orgs.create({ type: "insurer", name: "Copy", settings: { code: "ins-a" } }), /already uses/);
+  const bad = await call(K.najm, "POST", "/v1/accidents", { ...accident("NJ-4", [[100, "comprehensive", "GGG7", "0507777777"]]), parties: [{ ...accident("x", [[100, "comprehensive", "GGG7", "0507777777"]]).parties[0], policy: { type: "comprehensive", insurer: "" } }] });
+  assert.equal(bad.j.error.code, "insurer_not_connected");
+  // A malformed request address answers 400 instead of stopping the server.
+  const res = await new Promise((resolve) => {
+    const s = require("node:net").connect(srv.address().port, "127.0.0.1", () => s.write("GET //[ HTTP/1.1\r\nHost: x\r\n\r\n"));
+    let out = ""; s.on("data", (c) => { out += c; s.end(); resolve(out); });
+  });
+  assert.match(res, /^HTTP\/1\.1 400/);
+  assert.equal((await call(null, "GET", "/v1/health")).s, 200);
 });

@@ -13,6 +13,11 @@ const core = await createCore({
   },
 });
 const port = Number(env.PORT || 8090);
-createServer(core.handler).listen(port, () => console.log(`tammat core on :${port}, ${core.store.claims.size} claims, ${core.orgs.list().length} orgs`));
+const handle = (req, res) => core.handler(req, res).catch((e) => {
+  console.error(e);
+  if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
+  res.end('{"error":{"code":"server_error","message":"Core hit an unexpected error.","next":"Try again in a minute."}}');
+});
+createServer(handle).listen(port, () => console.log(`tammat core on :${port}, ${core.store.claims.size} claims, ${core.orgs.list().length} orgs`));
 // Legal clocks and webhook retries.
 setInterval(() => core.sweep().catch((e) => console.error("sweep", e)), 30_000).unref();

@@ -15,7 +15,7 @@ export function canSee(actor, c) {
     case "centre": return c.centreId === actor.id;
     case "workshop": return c.workshopId === actor.id;
     case "supplier": return (c.rfqs || []).some((r) => r.supplierIds.includes(actor.id)) || (c.orders || []).some((o) => o.supplierId === actor.id);
-    case "tow": return c.tow?.status === "requested" || c.tow?.orgId === actor.id;
+    case "tow": return (c.tow?.status === "requested" && c.status !== "closed" && c.status !== "rejected") || c.tow?.orgId === actor.id;
     default: return false;
   }
 }
@@ -64,6 +64,10 @@ export function viewFor(actor, c, orgs) {
         orders: (c.orders || []).filter((o) => o.supplierId === actor.id).map((o) => ({ ...o, workshop: name(orgs, o.deliverTo) })),
       };
     case "tow":
+      // Before a company takes the job it sees the area, the car type and where to take it; the
+      // driver's name and phone, the plate and the VIN appear only for the company that accepted.
+      if (c.tow?.orgId !== actor.id)
+        return { id: c.id, status: c.status, tow: { status: c.tow.status, pickup: c.tow.pickup, requestedAt: c.tow.requestedAt }, vehicle: { make: c.party.vehicle.make, model: c.party.vehicle.model, color: c.party.vehicle.color }, destination: name(orgs, c.tow.to) };
       return {
         ...pick(c, ["id", "version", "status"]), vehicle: car(c.party.vehicle), driver: { name: c.party.driver.name, phone: c.party.driver.phone },
         tow: c.tow, destination: name(orgs, c.tow?.to),

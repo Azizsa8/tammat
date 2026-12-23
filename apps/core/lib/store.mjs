@@ -1,6 +1,6 @@
 // Core's own data folder. No other app reads it: they go through the API.
 // Claims and accidents are one JSON file each; writes go to a temp file and are renamed into place.
-import { mkdir, readFile, writeFile, rename, readdir, appendFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, readdir, appendFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export async function openStore(dir) {
@@ -24,6 +24,7 @@ export async function openStore(dir) {
   const readLines = async (f) => {
     try { return (await readFile(join(dir, f), "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
   };
+  const mtime = async (f) => { try { return (await stat(join(dir, f))).mtimeMs; } catch { return 0; } };
   const appendLine = (f, value) => appendFile(join(dir, f), JSON.stringify(value) + "\n", { mode: 0o600 });
 
   // One change at a time per key, so two requests can't both read the same old claim.
@@ -35,7 +36,7 @@ export async function openStore(dir) {
   };
 
   return {
-    dir, claims, accidents, readJson, writeJson, readLines, appendLine, withLock,
+    dir, claims, accidents, readJson, writeJson, readLines, appendLine, withLock, mtime,
     saveClaim: (c) => { claims.set(c.id, c); return writeJson(join("claims", `${c.id}.json`), c); },
     saveAccident: (a) => { accidents.set(a.id, a); return writeJson(join("accidents", `${a.id}.json`), a); },
   };
