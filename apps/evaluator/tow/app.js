@@ -260,10 +260,15 @@
     es.onerror = () => { $("#live").classList.remove("on"); fetch("/api/session", { credentials: "same-origin" }).then((r) => r.json()).then((x) => { if (!x.tow) { es.close(); showLogin(); } }).catch(() => {}); };
     es.addEventListener("tow", (ev) => {
       const { id, tow, by } = JSON.parse(ev.data);
-      const prev = state.jobs.get(id); state.jobs.set(id, tow);
+      const prev = state.jobs.get(id);
+      if (tow.status === "taken" || tow.status === "cancelled") {
+        state.jobs.delete(id);
+        if (id === state.active) { toast(tow.status === "taken" ? t("taken") : t("cancelledByDriver")); setActive(null); } else if (!state.sim) render();
+        return;
+      }
+      state.jobs.set(id, tow);
       if (by === clientId) return;
       if (tow.status === "requested" && prev?.status !== "requested" && state.duty) { state.fresh.add(id); chime(); toast(`${t("newRequest")} · ${veh(tow.vehicle) || tow.reference}`); }
-      if (id === state.active && tow.status === "cancelled") { toast(t("cancelledByDriver")); setActive(null); return; }
       if (id === state.active && prev?.status === tow.status) return; // our own position echo
       if (!state.sim) { render(); if (!state.active) fit(false); }
     });

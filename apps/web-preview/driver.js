@@ -1221,7 +1221,7 @@ const TOWA = {
         const pickup = here || (c.lat != null ? { lat: c.lat, lng: c.lng } : { lat: 24.7136, lng: 46.6753 });
         const to = el.querySelector("input[name=towTo]:checked")?.value;
         const body = { pickup: { ...pickup, address: c.address || pick(c.location) || "" } };
-        if (to === "workshop" && shop) body.dropoff = { kind: "workshop", name: shop.name, lat: shop.lat, lng: shop.lng };
+        if (to === "workshop" && shop) body.dropoff = { workshopId: shop.id };
         try { takeClaim(id, await centreCall(id, "tow", body)); close(); TM.vib(20); TM.toast(L("وصل طلبك للسطحات القريبة", "Your request reached nearby tow trucks"), "truck"); renderOv(true); }
         catch (err) { b.disabled = false; b.textContent = L("أرسل الطلب", "Send the request"); TM.toast(err.status === 409 ? L("فيه سطحة في الطريق لك", "A tow truck is already on its way") : L("تعذّر الإرسال. تحقق من الإنترنت", "Couldn't send. Check your connection"), "alert"); }
       }; });

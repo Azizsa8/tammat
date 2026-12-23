@@ -83,7 +83,7 @@ const clients = new Set();
 function broadcast(type, payload) {
   const msg = `event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`;
   // Tow operators get tow jobs only, never claim or evaluation details.
-  for (const res of clients) if (res.tmRole !== "tow" || type === "tow") res.write(msg);
+  for (const res of clients) if (res.tmRole !== "tow") res.write(msg); // tow operators get pushTow only
 }
 setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 25_000);
 
@@ -103,6 +103,8 @@ function authed(req, role = "evaluator") {
   if (!s || s.exp < Date.now() || s.role !== role) { if (s && s.exp < Date.now()) sessions.delete(sha256(tok)); return false; }
   return true;
 }
+// The operator id of a tow session: a job belongs to the session that accepted it.
+const towOp = (req) => { const tok = sessionToken(req, "tow"); return tok ? sessions.get(sha256(tok))?.op || null : null; };
 const staff = (req) => (authed(req, "evaluator") ? "evaluator" : authed(req, "insurer") ? "insurer" : authed(req, "tow") ? "tow" : null);
 setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v.exp < n) sessions.delete(k); }, 600_000);
 
@@ -238,17 +240,30 @@ function towView(c, forDriver) {
   const t = c.tow; if (!t) return null;
   const v = { status: t.status, requestedAt: t.requestedAt, updatedAt: t.updatedAt, pickup: t.pickup, dropoff: t.dropoff, eta: t.eta ?? null, truck: t.truck || null, steps: t.steps || [] };
   // The driver sees who is coming only once a truck accepted; the operator sees the driver's phone only then too.
-  if (t.operator && t.status !== "requested") v.operator = forDriver ? { name: t.operator.name, plate: t.operator.plate, phone: t.operator.phone } : t.operator;
+  if (t.operator && t.status !== "requested") v.operator = { name: t.operator.name, plate: t.operator.plate, phone: t.operator.phone, ...(forDriver ? {} : { company: t.operator.company }) };
   return v;
 }
-function towSummary(c) {
-  const t = c.tow;
+const TOW_ACTIVE = ["accepted", "en_route", "at_pickup", "loaded", "delivering"];
+function towSummary(c, op) {
+  const t = c.tow, v = c.vehicle || {};
+  const car = { make: v.make || "", model: v.model || "", year: v.year || null, color: v.color || "" };
+  if (t.status === "requested") return { id: c.id, reference: c.reference, vehicle: car, demo: !!c.demo, status: t.status, requestedAt: t.requestedAt, updatedAt: t.updatedAt, pickup: t.pickup, dropoff: t.dropoff };
+  if (!op || t.operator?.sid !== op) return { id: c.id, status: t.status === "cancelled" ? "cancelled" : "taken" };
   return {
-    id: c.id, reference: c.reference, vehicle: c.vehicle, driverName: c.driver?.name || "", demo: !!c.demo,
-    driverPhone: t.status !== "requested" ? c.driver?.phone || "" : "", ...towView(c, false),
+    id: c.id, reference: c.reference, vehicle: { ...car, plate: v.plate || "" }, driverName: c.driver?.name || "", demo: !!c.demo,
+    driverPhone: TOW_ACTIVE.includes(t.status) ? c.driver?.phone || "" : "", ...towView(c, false),
   };
 }
-const pushTow = (c, by) => broadcast("tow", { id: c.id, tow: towSummary(c), by: str(by, 40) });
+// Each tow operator gets the job as they may see it; other staff get no tow events.
+const pushTow = (c, by) => {
+  for (const res of clients) if (res.tmRole === "tow") res.write(`event: tow\ndata: ${JSON.stringify({ id: c.id, tow: towSummary(c, res.tmOp), by: str(by, 40) })}\n\n`);
+};
+// Certified workshops (the claims desk's copy): a workshop drop-off is resolved here, never taken from the client.
+let WORKSHOPS = null;
+async function workshopById(wid) {
+  if (!WORKSHOPS) { try { const d = JSON.parse(await fsp.readFile(path.join(INSURER_PUBLIC, "workshops.json"), "utf8")); WORKSHOPS = new Map(d.workshops.map((w) => [w.id, w])); } catch { WORKSHOPS = new Map(); } }
+  return WORKSHOPS.get(wid) || null;
+}
 
 // Builds the stored case from what the driver app sends. Unknown fields are dropped.
 function normaliseSubmission(b, existing) {
@@ -290,7 +305,7 @@ async function api(req, res, parts) {
       crypto.timingSafeEqual(Buffer.from(code), Buffer.from(want));
     if (!ok) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
     const tok = crypto.randomBytes(32).toString("hex");
-    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role });
+    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role, op: role === "tow" ? crypto.randomUUID() : null });
     return send(res, 200, { ok: true, role }, { "Set-Cookie": `${COOKIE[role]}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` });
   }
   if (resource === "session" && m === "DELETE") {
@@ -371,11 +386,12 @@ async function api(req, res, parts) {
           if (cur.tow && !["delivered", "cancelled"].includes(cur.tow.status)) throw Object.assign(new Error("a tow is already on its way"), { code: 409 });
           const pickup = geo(b.pickup) || geo(cur.details?.whenWhere ? { lat: cur.details.whenWhere.latitude, lng: cur.details.whenWhere.longitude } : null);
           if (!pickup) throw Object.assign(new Error("pickup location needed"), { code: 400 });
-          const drop = geo(b.dropoff);
+          const q = cur.claim?.quotes?.at(-1);
+          const shop = b.dropoff?.workshopId && q?.status === "approved" && q.workshop?.id === b.dropoff.workshopId ? await workshopById(q.workshop.id) : null;
           cur.tow = {
             status: "requested", requestedAt: t, updatedAt: t, eta: null, truck: null, operator: null,
             pickup: { ...pickup, address: str(b.pickup?.address, 200) || str(cur.details?.whenWhere?.address, 200) },
-            dropoff: drop ? { kind: b.dropoff?.kind === "workshop" ? "workshop" : "centre", name: str(b.dropoff?.name, 160), ...drop } : { ...CENTRE_SITE },
+            dropoff: shop && geo(shop) ? { kind: "workshop", id: shop.id, name: str(shop.name, 160), ...geo(shop) } : { ...CENTRE_SITE },
             steps: [{ status: "requested", at: t, by: "driver" }],
           };
         }
@@ -420,7 +436,7 @@ async function api(req, res, parts) {
   if (resource === "stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write("retry: 3000\n\n");
-    res.tmRole = role;
+    res.tmRole = role; res.tmOp = role === "tow" ? towOp(req) : null;
     clients.add(res);
     req.on("close", () => clients.delete(res));
     return;
@@ -429,16 +445,21 @@ async function api(req, res, parts) {
   // Tow operator: open requests, accepting a job, each step, and the truck's live position.
   if (resource === "tow") {
     if (role !== "tow") return send(res, 403, { error: "tow operators only" });
+    const op = towOp(req);
+    if (!op) return send(res, 401, { error: "sign in" });
     if (!id && m === "GET") {
-      const list = [...cache.values()].filter((c) => c.tow && c.tow.status !== "cancelled").map(towSummary)
-        .sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
+      const recent = Date.now() - 6 * 3600e3;
+      const list = [...cache.values()].filter((c) => c.tow && (c.tow.status === "requested" || (c.tow.operator?.sid === op && c.tow.status !== "cancelled" && (c.tow.status !== "delivered" || Date.parse(c.tow.updatedAt) > recent))))
+        .map((c) => towSummary(c, op)).sort((a, b) => (b.requestedAt || "").localeCompare(a.requestedAt || ""));
       return send(res, 200, list);
     }
     if (!cache.get(id)?.tow) return send(res, 404, { error: "no tow on this case" });
     const b = await readJson(req);
     const next = await withLock(id, async () => {
       const cur = cache.get(id), tw = cur.tow, t = nowIso();
+      const mine = tw.operator?.sid === op;
       if (sub === "position" && m === "POST") {
+        if (!mine) throw Object.assign(new Error("not your job"), { code: 403 });
         const p = geo(b);
         if (!p) throw Object.assign(new Error("bad position"), { code: 400 });
         if (!["accepted", "en_route", "at_pickup", "loaded", "delivering"].includes(tw.status)) throw Object.assign(new Error("job not active"), { code: 409 });
@@ -449,13 +470,14 @@ async function api(req, res, parts) {
       }
       if (sub || m !== "POST") throw Object.assign(new Error("method"), { code: 405 });
       const action = str(b.action, 20);
+      if (action !== "accepted" && !mine) throw Object.assign(new Error("not your job"), { code: 403 });
       const at = TOW_STEPS.indexOf(tw.status), to = TOW_STEPS.indexOf(action);
       if (action === "release") {
         if (tw.status !== "accepted") throw Object.assign(new Error("only an accepted job can be released"), { code: 409 });
         tw.status = "requested"; tw.operator = null; tw.truck = null; tw.eta = null;
       } else {
         if (to < 1 || to !== at + 1) throw Object.assign(new Error(`cannot go from ${tw.status} to ${action}`), { code: 409 });
-        if (action === "accepted") tw.operator = { name: str(b.operator?.name, 80) || "سائق السطحة", plate: str(b.operator?.plate, 30), phone: str(b.operator?.phone, 30), company: str(b.operator?.company, 80) };
+        if (action === "accepted") tw.operator = { sid: op, name: str(b.operator?.name, 80) || "سائق السطحة", plate: str(b.operator?.plate, 30), phone: str(b.operator?.phone, 30), company: str(b.operator?.company, 80) };
         tw.status = action;
         if (b.eta != null && b.eta !== "" && Number.isFinite(Number(b.eta))) tw.eta = Math.max(0, Math.round(Number(b.eta)));
         if (action === "delivered") {
@@ -475,7 +497,7 @@ async function api(req, res, parts) {
     });
     pushTow(next, b.clientId);
     if (next.tow.status === "delivered") broadcast("update", { id, summary: summary(next), by: "tow" });
-    return send(res, 200, towSummary(next));
+    return send(res, 200, towSummary(next, op));
   }
   // Everything below is evaluation and claims data: never for tow operators.
   if (role === "tow") return send(res, 403, { error: "not for tow operators" });
@@ -492,8 +514,10 @@ async function api(req, res, parts) {
     const next = await withLock(id, async () => {
       const cur = cache.get(id), cl = ensureClaim(cur), t = nowIso(), by = str(b.by, 80) || "insurer";
       if (!sub && m === "PATCH") {
-        if (b.status && CLAIM_STATUSES.includes(b.status) && b.status !== cl.status) {
-          if (b.status === "authorized" && cl.status !== "approved") throw Object.assign(new Error("authorize only after the driver approves"), { code: 409 });
+        if (b.status && b.status !== cl.status) {
+          if (!["reviewing", "info_requested", "authorized", "settled", "closed"].includes(b.status)) throw Object.assign(new Error("status not allowed"), { code: 400 });
+          if (b.status === "authorized" && (cl.status !== "approved" || cl.quotes.at(-1)?.status !== "approved")) throw Object.assign(new Error("authorize only after the driver approves"), { code: 409 });
+          if (b.status === "settled" && cl.status !== "authorized") throw Object.assign(new Error("settle only after authorizing"), { code: 409 });
           cl.status = b.status; cur.timeline.push({ at: t, event: `claim:${b.status}`, by });
         }
         if (b.liability) cl.liability = { najmRef: str(b.liability.najmRef, 40), ratio: [0, 25, 50, 75, 100].includes(b.liability.ratio) ? b.liability.ratio : null, note: str(b.liability.note, 500) };
