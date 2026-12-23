@@ -41,9 +41,13 @@ export async function openStore(dir) {
         if (e.code !== "EEXIST") throw e;
         try {
           if (Date.now() - (await stat(p)).mtimeMs > 10_000) {
+            // Take over only the lock we looked at: if another process replaced it in the
+            // meantime, the moved file holds a different token and is put back untouched.
+            const seen = await readFile(p, "utf8");
             const grave = `${p}.${token}.stale`;
             await rename(p, grave);
-            await unlink(grave).catch(() => {});
+            if ((await readFile(grave, "utf8")) === seen) await unlink(grave).catch(() => {});
+            else { try { const h = await open(p, "wx"); await h.writeFile(await readFile(grave, "utf8")); await h.close(); } catch {} await unlink(grave).catch(() => {}); }
             continue;
           }
         } catch {}

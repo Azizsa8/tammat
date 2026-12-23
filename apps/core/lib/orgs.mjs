@@ -45,7 +45,7 @@ export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
     orgs = structuredClone(base);
     try {
       const out = await fn();
-      if (!(await held())) fail(503, "busy", "Another change to the organisation list got in first.", "Try again.");
+      if (!(await held()) || (await store.mtime("orgs.json")) !== m) fail(503, "busy", "Another change to the organisation list got in first.", "Try again.");
       const next = orgs, written = await store.writeJson("orgs.json", next);
       snap = { orgs: next, mtime: written };
       return out;
