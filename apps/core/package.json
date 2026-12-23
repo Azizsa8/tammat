@@ -1,0 +1,8 @@
+{
+  "name": "tammat-core",
+  "private": true,
+  "type": "module",
+  "description": "Tammat Core: the claims record that every party's app connects to (ADR-0002).",
+  "scripts": { "start": "node server.mjs", "test": "node --test test/*.test.mjs" },
+  "engines": { "node": ">=22" }
+}

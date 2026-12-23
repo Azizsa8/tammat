@@ -166,7 +166,6 @@ function settings() {
       <button class="li press" data-a="install">${icon("upload")}<div class="col grow"><b>${L("أضِف التطبيق للشاشة الرئيسية", "Add to Home Screen")}</b><span class="cap">${L("يعمل كتطبيق على الآيفون والأندرويد", "Runs as an app on iPhone and Android")}</span></div>${icon(TM.fwd(), "i18")}</button>
     </div>
     <div class="card flush list">
-      <a class="li press" href="admin.html" style="text-decoration:none">${icon("building")}<div class="col grow"><b>${L("بوابة الإدارة", "Administration portal")}</b><span class="cap">${L("العمليات والمقيّمون وشركات التأمين والورش", "Operations, assessors, insurers and workshops")}</span></div>${icon(TM.fwd(), "i18")}</a>
       <div class="li">${icon("lock")}<div class="col grow"><b>${L("الخصوصية", "Privacy")}</b><span class="cap">${L("بياناتك تبقى في المملكة. نجم يصدر قرار المسؤولية؛ التطبيق لا يقرره أبدًا.", "Your data stays in Saudi Arabia. Najm issues the liability decision; the app never decides it.")}</span></div></div>
       <button class="li press" data-a="resetDemo">${icon("refresh")}<div class="col grow"><b>${L("إعادة بيانات التجربة", "Reset demo data")}</b><span class="cap">${L("يعيد الحالات والسجلات الأولية", "Restores the initial cases and logs")}</span></div></button>
     </div>
@@ -918,7 +917,7 @@ const A = {
   closeOv: () => { if (V.ov?.name === "report" && D?.step === "submitted") return A.doneSubmitted(); closeOv(); },
   menu: () => TM.sheet(`<h2 class="h-head" style="text-align:center;margin-bottom:6px">${L("القائمة", "Menu")}</h2>
     <button class="opt press" data-close data-a="vehicles">${icon("car")}${L("المركبات", "Vehicles")}</button><button class="opt press" data-close data-a="tab" data-v="cases">${icon("shield")}${L("الحالات", "Cases")}</button><button class="opt press" data-close data-a="notifs">${icon("bell")}${L("الإشعارات", "Notifications")}</button>
-    <button class="opt press" data-close data-a="langToggle">${icon("globe")}${L("Switch language to English", "التبديل إلى العربية")}</button><a class="opt press" href="admin.html">${icon("building")}${L("بوابة الإدارة", "Administration portal")}</a>`),
+    <button class="opt press" data-close data-a="langToggle">${icon("globe")}${L("Switch language to English", "التبديل إلى العربية")}</button>`),
   langToggle: () => A.lang(TM.lang === "ar" ? "en" : "ar"),
   notifs: () => openOv("notifs"), vehicles: () => openOv("vehicles"), addVeh: () => addVehicleSheet(),
   selectVeh: (v) => { TM.db.vehicles.forEach((x) => (x.selected = x.id === v)); TM.save(); TM.toast(L("ستظهر في الرئيسية", "Now shown on Home")); },

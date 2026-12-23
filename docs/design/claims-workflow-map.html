@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Tammat · Claims journey map</title>
+<!-- Source of docs/design/claims-workflow-map.pdf. Print: A4 landscape, 2 pages. Text follows docs/design/claims-workflow.md. -->
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", "IBM Plex Sans Arabic", Tahoma, sans-serif; color: #15202e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: #f6f7f9; page-break-after: always; padding: 9mm 10mm; }
+  .page:last-child { page-break-after: auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 3mm; }
+  header h1 { font-size: 17pt; font-weight: 700; letter-spacing: -.2px; }
+  header h1 small { font-size: 10pt; font-weight: 500; color: #5f6b7a; margin-inline-start: 8px; }
+  header .meta { font-size: 7.5pt; color: #5f6b7a; text-align: right; line-height: 1.4; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 7.5pt; color: #3b4656; margin-bottom: 3mm; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+  #canvas { position: relative; height: 170mm; }
+  svg#wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .row-label { position: absolute; left: 0; font-size: 7pt; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #8a96a8; }
+  .node { position: absolute; width: 37mm; background: #fff; border: 1px solid #d9dee6; border-radius: 9px; box-shadow: 0 1px 2px rgba(15,27,45,.06); padding: 5px 7px 6px 9px; }
+  .node::before { content: ""; position: absolute; inset-block: 6px; left: 0; width: 3.5px; border-radius: 0 3px 3px 0; background: var(--c); }
+  .node .top { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+  .node .n { width: 15px; height: 15px; border-radius: 50%; background: var(--c); color: #fff; font-size: 7pt; font-weight: 700; display: grid; place-items: center; flex: none; }
+  .node .who { font-size: 6.4pt; font-weight: 700; color: var(--c); text-transform: uppercase; letter-spacing: .4px; }
+  .node b { display: block; font-size: 8.2pt; line-height: 1.2; }
+  .node .ar { display: block; font-size: 7pt; color: #5f6b7a; direction: rtl; text-align: right; margin-top: 1px; }
+  .node .ev { display: inline-block; margin-top: 3px; font: 600 6pt Consolas, monospace; color: #3d5a80; background: #eef2f8; border-radius: 4px; padding: 0 4px; }
+  .node .clk { position: absolute; top: -7px; right: 6px; font-size: 6.2pt; font-weight: 700; background: #fff4dc; color: #8a5a00; border: 1px solid #f0d9a2; border-radius: 99px; padding: 0 5px; }
+  .node.small { width: 31mm; padding: 4px 6px 5px 8px; border-style: dashed; background: #fbfcfd; }
+  .node.small b { font-size: 7.4pt; }
+  .node.end { --c: #1f7a4d; border-color: #bfe0cd; background: #f3faf6; }
+  .note-box { position: absolute; right: 0; bottom: 0; width: 98mm; font-size: 7pt; color: #3b4656; background: #fff; border: 1px solid #d9dee6; border-radius: 8px; padding: 5px 8px; line-height: 1.45; }
+  .note-box b { color: #15202e; }
+  /* page 2 */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 6.9pt; line-height: 1.32; background: #fff; border-radius: 8px; overflow: hidden; }
+  th { text-align: left; background: #0f1f38; color: #fff; font-weight: 600; padding: 3px 5px; font-size: 6.8pt; }
+  td { padding: 2.6px 5px; border-top: 1px solid #e6e9ee; vertical-align: top; }
+  td.k { font-weight: 700; white-space: nowrap; }
+  td.k i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 3px; }
+  .box { background: #fff; border: 1px solid #d9dee6; border-radius: 8px; padding: 6px 9px; font-size: 7.2pt; line-height: 1.45; margin-top: 4mm; }
+  .box h3 { font-size: 8.5pt; margin-bottom: 3px; }
+  .box ul { padding-left: 13px; }
+  .src { font-size: 6.3pt; color: #3b4656; line-height: 1.45; }
+  .src b { color: #15202e; }
+  .tag { display: inline-block; font-size: 6pt; font-weight: 700; padding: 0 4px; border-radius: 3px; background: #e3f2ea; color: #1f7a4d; }
+  .tag.p { background: #eef2f8; color: #3d5a80; }
+</style>
+</head>
+<body>
+<section class="page">
+  <header>
+    <h1>Tammat · Motor claim journey <small>رحلة المطالبة من الحادث إلى التسليم</small></h1>
+    <div class="meta">Proposal for product-owner sign-off · 2026-12-23<br />Each box is one step owned by one party, in its own app. Lines are the events between them.</div>
+  </header>
+  <div class="legend" id="legend"></div>
+  <div id="canvas"><svg id="wires"></svg></div>
+</section>
+
+<section class="page">
+  <header>
+    <h1>Why each step exists, when it happens, and how it connects <small>لماذا ومتى وكيف</small></h1>
+    <div class="meta">Sources: <span class="tag">P</span> regulator, Taqdeer or insurer document · <span class="tag p">S</span> secondary source<br />Full text: docs/design/claims-workflow.md · Architecture: docs/decisions/ADR-0002</div>
+  </header>
+  <div class="cols">
+    <table id="t1"><thead><tr><th style="width:24%">Step</th><th>Why · when · how it connects</th><th style="width:11%">Source</th></tr></thead><tbody></tbody></table>
+    <div>
+      <table id="t2"><thead><tr><th style="width:24%">Step</th><th>Why · when · how it connects</th><th style="width:11%">Source</th></tr></thead><tbody></tbody></table>
+      <div class="box">
+        <h3>How the apps connect (separate, not isolated)</h3>
+        <ul>
+          <li>Every party has <b>its own app, sign-in, data and web address</b>. No role switching, no shared login.</li>
+          <li>Apps talk only to <b>Tammat Core</b> (the claims record), each with its <b>own API key</b> that sees only what that party may see. A supplier sees the car and parts, never the driver.</li>
+          <li>Core tells apps what happened with <b>signed webhooks</b> (event + claim id). The app then fetches what its key allows.</li>
+          <li>The Najm and Taqdeer screens are <b>stand-ins</b> that plug in exactly like the real systems' feeds would.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Defaults in use until the product owner decides</h3>
+        <ul>
+          <li><b>Parts RFQ</b> is sent by the <b>insurer</b> (can be set per insurer later).</li>
+          <li><b>Cash route</b> is built but off for the pilot (pilot = comprehensive policies).</li>
+          <li><b>Driver's plan acceptance</b> blocks authorisation only when parts are not OEM or the driver pays a deductible.</li>
+        </ul>
+      </div>
+      <div class="box src" id="sources"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const ACT = {
+  event: ["Accident", "#b3261e"], najm: ["Najm", "#0f8a7e"], core: ["Tammat Core", "#0f1f38"], driver: ["Driver app", "#1f7a4d"],
+  centre: ["Evaluation centre", "#6b46c1"], insurer: ["Insurer", "#2f5fb3"], supplier: ["Parts supplier", "#b26b00"], workshop: ["Workshop", "#c2410c"], tow: ["Tow", "#5f6b7a"],
+};
+// x in columns (0..6), y in rows; small = side branch
+const N = [
+  { id: "a", n: "0", a: "event", t: "Accident happens", ar: "وقوع الحادث", ev: "", x: 0, y: 0 },
+  { id: "1", n: "1", a: "najm", t: "Najm issues the report + liability %", ar: "نجم يوثّق ويحدد نسب المسؤولية", ev: "accident.issued", x: 1, y: 0 },
+  { id: "m", n: "", a: "najm", t: "Injury or uninsured → Muroor (outside Tammat)", ar: "إصابات ← المرور", x: 1, y: 0.62, small: true },
+  { id: "2", n: "2", a: "core", t: "Claim opens with the right insurer; driver notified", ar: "فتح المطالبة وإشعار السائق", ev: "claim.opened", clk: "ack 3 days", x: 2, y: 0 },
+  { id: "3", n: "3", a: "driver", t: "Driver books assessment, drives the car in", ar: "حجز موعد التقدير", ev: "assessment.booked", x: 3, y: 0 },
+  { id: "tw", n: "", a: "tow", t: "Not drivable → tow to the centre", ar: "سطحة", x: 3, y: 0.62, small: true },
+  { id: "4", n: "4", a: "centre", t: "Centre inspects, issues priced damage report", ar: "تقرير أضرار مسعّر (قطع + أجور)", ev: "assessment.issued", x: 4, y: 0 },
+  { id: "5", n: "5", a: "driver", t: "Driver accepts the report or objects", ar: "قبول التقرير أو الاعتراض", ev: "assessment.objected", clk: "10 days", x: 5, y: 0 },
+  { id: "ob", n: "", a: "centre", t: "Objection → centre re-inspects and revises", ar: "إعادة الفحص", clk: "2 days", x: 4.5, y: 0.62, small: true },
+  { id: "6", n: "6", a: "insurer", t: "Insurer accepts or rejects the claim", ar: "قبول أو رفض المطالبة", ev: "claim.accepted", clk: "5 days", x: 6, y: 0 },
+
+  { id: "7", n: "7", a: "driver", t: "Third-party claim: cash or repair? (comprehensive skips)", ar: "نقدي أو إصلاح", ev: "route.chosen", x: 0, y: 1 },
+  { id: "c", n: "7a", a: "insurer", t: "Cash: pay assessed amount to IBAN → close", ar: "تعويض نقدي", ev: "payment.released", clk: "15 days", x: 0, y: 1.62, small: true },
+  { id: "8", n: "8", a: "insurer", t: "Assigns the workshop, sends parts RFQ (VIN + parts list)", ar: "تحديد الورشة وطلب تسعير القطع", ev: "rfq.issued", x: 1, y: 1 },
+  { id: "9", n: "9", a: "supplier", t: "Approved suppliers quote each part: price, type, days", ar: "عروض أسعار الموردين", ev: "rfq.quoted", x: 2, y: 1 },
+  { id: "10", n: "10", a: "workshop", t: "Workshop receives the car, checks labour", ar: "استلام السيارة في الورشة", ev: "vehicle.received", x: 3, y: 1 },
+  { id: "sp", n: "", a: "workshop", t: "Hidden damage → supplement with photos", ar: "أضرار إضافية", ev: "supplement.requested", x: 3, y: 1.62, small: true },
+  { id: "11", n: "11", a: "insurer", t: "Picks a supplier per part, builds the repair plan", ar: "خطة الإصلاح", ev: "plan.proposed", x: 4, y: 1 },
+  { id: "12", n: "12", a: "driver", t: "Driver accepts the plan: workshop, parts type, days, deductible", ar: "موافقة السائق على الخطة", ev: "plan.accepted", x: 5, y: 1 },
+  { id: "dc", n: "", a: "driver", t: "Declines with a reason → back to plan", ar: "رفض مع السبب", x: 4.5, y: 1.62, small: true },
+  { id: "13", n: "13", a: "insurer", t: "Authorises: purchase order to supplier, work order to workshop", ar: "اعتماد الإصلاح وأمر الشراء", ev: "repair.authorized", x: 6, y: 1 },
+
+  { id: "14", n: "14", a: "supplier", t: "Supplier ships the parts to the workshop", ar: "شحن القطع", ev: "parts.shipped", x: 0, y: 2 },
+  { id: "14b", n: "14", a: "workshop", t: "Workshop confirms parts received", ar: "استلام القطع", ev: "parts.received", x: 1, y: 2 },
+  { id: "15", n: "15", a: "workshop", t: "Repair stages, driver sees them live", ar: "مراحل الإصلاح مباشرة", ev: "repair.status", x: 2, y: 2 },
+  { id: "15b", n: "15", a: "workshop", t: "Car ready for collection", ar: "السيارة جاهزة", ev: "vehicle.ready", x: 3, y: 2 },
+  { id: "16", n: "16", a: "driver", t: "Driver collects the car and signs delivery", ar: "استلام وتوقيع", ev: "vehicle.delivered", x: 4, y: 2 },
+  { id: "17", n: "17", a: "insurer", t: "Pays workshop + supplier on invoice and signature, closes", ar: "الدفع وإغلاق المطالبة", ev: "payment.released", clk: "settle 15 days", x: 5, y: 2 },
+  { id: "e", n: "✓", a: "core", t: "Claim closed. Full audit log kept.", ar: "إغلاق مع سجل كامل", ev: "claim.closed", x: 6, y: 2, end: true },
+];
+const E = [
+  ["a","1"],["1","2"],["1","m","b"],["2","3"],["3","4"],["3","tw","b"],["tw","4","t"],["4","5"],["5","ob","b"],["ob","4","t"],["5","6"],
+  ["6","7","row"],["7","c","b"],["7","8"],["8","9"],["9","11","over"],["8","10","over2"],["10","sp","b"],["sp","11","t"],["10","11"],["11","12"],["12","dc","b"],["dc","11","t"],["12","13"],
+  ["13","14","row"],["14","14b"],["14b","15"],["15","15b"],["15b","16"],["16","17"],["17","e"],
+];
+const legend = document.getElementById("legend");
+legend.innerHTML = Object.values(ACT).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("") + `<span style="margin-left:6px"><span style="border:1px dashed #9aa6b8;width:14px;height:9px;border-radius:3px;display:inline-block"></span> side path</span><span><span style="background:#fff4dc;border:1px solid #f0d9a2;border-radius:99px;padding:0 4px;font-weight:700;color:#8a5a00">5 days</span> legal clock (working days)</span>`;
+const cv = document.getElementById("canvas");
+const W = cv.clientWidth, colW = (W - 30) / 7, rowH = cv.clientHeight / 3;
+["Accident → assessment", "Decision → parts sourcing", "Repair → payment"].forEach((l, i) => { const d = document.createElement("div"); d.className = "row-label"; d.textContent = l; d.style.top = i * rowH + (i >= 2 ? 34 : 0) - 4 + "px"; d.style.left = "30px"; cv.append(d); });
+const el = {};
+for (const nd of N) {
+  const d = document.createElement("div");
+  d.className = "node" + (nd.small ? " small" : "") + (nd.end ? " end" : "");
+  d.style.setProperty("--c", ACT[nd.a][1]);
+  d.innerHTML = `${nd.clk ? `<span class="clk">${nd.clk}</span>` : ""}<div class="top">${nd.n ? `<span class="n">${nd.n}</span>` : ""}<span class="who">${ACT[nd.a][0]}</span></div><b>${nd.t}</b><span class="ar">${nd.ar}</span>${nd.ev ? `<span class="ev">${nd.ev}</span>` : ""}`;
+  d.style.left = 30 + nd.x * colW + (nd.small ? 8 : 0) + "px";
+  d.style.top = Math.floor(nd.y) * rowH + (nd.y >= 2 ? 34 : 0) + 12 + (nd.y % 1 ? rowH * 0.6 : 0) + "px";
+  cv.append(d); el[nd.id] = d;
+}
+const box = (id) => { const r = el[id].getBoundingClientRect(), c = cv.getBoundingClientRect(); return { l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top, cx: (r.left + r.right) / 2 - c.left, cy: (r.top + r.bottom) / 2 - c.top }; };
+const svg = document.getElementById("wires");
+let paths = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a96a8"/></marker></defs>`;
+for (const [f, to, kind] of E) {
+  const a = box(f), b = box(to);
+  let d, dash = "";
+  if (kind === "b") { d = `M${a.cx},${a.b} C${a.cx},${a.b + 14} ${b.cx},${b.t - 14} ${b.cx},${b.t}`; dash = "4 3"; }
+  else if (kind === "t") { d = `M${a.cx},${a.t} C${a.cx},${a.t - 18} ${b.cx},${b.b + 18} ${b.cx},${b.b}`; dash = "4 3"; }
+  else if (kind === "row") { const mid = a.b + (b.t - a.b) / 2 + 4; d = `M${a.cx},${a.b} C${a.cx},${mid} ${a.cx},${mid} ${a.cx - 40},${mid} L${b.cx + 40},${mid} C${b.cx},${mid} ${b.cx},${mid} ${b.cx},${b.t}`; }
+  else if (kind === "over") { const y = a.t - 9; d = `M${a.cx},${a.t} C${a.cx},${y} ${a.cx},${y} ${a.cx + 20},${y} L${b.cx - 20},${y} C${b.cx},${y} ${b.cx},${y} ${b.cx},${b.t}`; }
+  else if (kind === "over2") { const y = a.t - 4; d = `M${a.cx + 18},${a.t} C${a.cx + 18},${y} ${a.cx + 18},${y} ${a.cx + 30},${y} L${b.cx - 20},${y} C${b.cx},${y} ${b.cx},${y} ${b.cx},${b.t}`; dash = "2 3"; }
+  else { const y1 = a.cy, y2 = b.cy; d = `M${a.r},${y1} C${a.r + 14},${y1} ${b.l - 14},${y2} ${b.l},${y2}`; }
+  paths += `<path d="${d}" fill="none" stroke="#9aa6b8" stroke-width="1.4" ${dash ? `stroke-dasharray="${dash}"` : ""} marker-end="url(#ar)"/>`;
+}
+svg.innerHTML = paths;
+// note
+const note = document.createElement("div"); note.className = "note-box";
+note.innerHTML = `<b>Rules on every step:</b> liability comes only from Najm, Tammat never computes it · the assessed price is the ceiling, anything above needs a supplement with photos · every price change is logged (who, when, quote, photo) · legal clocks are visible to all parties.`;
+cv.append(note);
+
+// page 2
+const ROWS = [
+  ["1 Najm report", "najm", "Najm attends (or remote for minor accidents) and issues the report with liability %. It is the only source of fault; it sets who pays and the deductible. <b>Connects:</b> Najm stand-in sends <i>accident.issued</i> to Core, as a real Najm feed would.", "P · S"],
+  ["2 Claim opened", "core", "Core opens one claim per car: third-party → other party's insurer; comprehensive → driver's own. Driver gets app + SMS/WhatsApp. <b>When:</b> at once. Insurer must acknowledge within 3 working days.", "P (IA 2023)"],
+  ["3 Book assessment / tow", "driver", "Driver books a slot and drives in; if the car can't be driven, a tow request goes to the tow app. <b>Needs:</b> registration (istimara) + accident report.", "P (Taqdeer)"],
+  ["4 Priced damage report", "centre", "Taqdeer (run by Taqeem, not Najm) identifies the damage and <b>prices parts and labour</b>; its system links to parts suppliers. The report goes to the insurer and the driver and becomes the price ceiling.", "P (Taqdeer)"],
+  ["5 Accept or object", "driver", "Driver may object within 10 working days; the centre answers within 2. After that: IA complaint, then the disputes committee.", "P (Taqdeer, IA)"],
+  ["6 Accept / reject claim", "insurer", "Insurer checks coverage and documents and decides within 5 working days of a complete file. It may appoint its own assessor within 3 days when needed.", "P (IA 2023)"],
+  ["7 Cash or repair", "driver", "Third-party claimant chooses cash or repair. Comprehensive: the repairer (agency or approved workshop) is already fixed in the policy, so this step is skipped. Cash = pay IBAN, settle within 15 days (5 if ≤ SAR 2,000).", "P (Policy art. 7, IA)"],
+  ["8 Assign + parts RFQ", "insurer", "Insurer assigns the repairer and sends a request for quotation for the parts on the damage report, with the VIN. Parts sourcing is a cost-control practice in insurer networks, not a regulated step.", "S"],
+  ["9 Supplier quotes", "supplier", "Each approved supplier prices each part: OEM, aftermarket or used, and delivery days. Suppliers see car + parts only, never the driver or other suppliers' prices.", "Design"],
+];
+const ROWS2 = [
+  ["10 Car received", "workshop", "Car handed over with a receipt; workshop confirms labour against the report and files a supplement (photos + reason) for hidden damage.", "P (IA receipt letter)"],
+  ["11 Repair plan", "insurer", "Insurer picks a supplier per part (cheapest meeting the parts-type rule) and builds one plan: workshop, parts, days, cost, deductible.", "Design"],
+  ["12 Driver accepts plan", "driver", "Driver accepts or declines with a reason. Default: required when parts are not OEM or the driver pays a deductible (deductible follows the driver's liability share; none at 0%).", "P (IA comp. rules)"],
+  ["13 Authorise", "insurer", "Insurer authorises. Core issues the <b>purchase order</b> to the chosen supplier(s) and the <b>work order</b> to the workshop.", "Design"],
+  ["14 Parts flow", "supplier", "Supplier ships, workshop confirms receipt; delays are tagged for the dispute log.", "Pilot 12-20"],
+  ["15 Repair live", "workshop", "Workshop posts stages; driver sees them live.", "Pilot 12-20"],
+  ["16 Delivery signed", "driver", "Driver collects the car and signs: the trigger for paying the repairer.", "Pilot 12-20"],
+  ["17 Pay and close", "insurer", "Insurer pays workshop and supplier on invoice + delivery signature (network contract terms, not regulated: unconfirmed). Claim closes; the audit log stays.", "S · unconfirmed"],
+];
+const row = ([k, a, w, s]) => `<tr><td class="k"><i style="background:${ACT[a][1]}"></i>${k}</td><td>${w}</td><td>${s}</td></tr>`;
+document.querySelector("#t1 tbody").innerHTML = ROWS.map(row).join("");
+document.querySelector("#t2 tbody").innerHTML = ROWS2.map(row).join("");
+document.getElementById("sources").innerHTML = `<b>Sources.</b> IA Motor Claims Settlement Instructions 2023 (ia.gov.sa) · IA Comprehensive Motor Insurance Rules (ia.gov.sa) · Unified Compulsory Motor Insurance Policy, art. 7 (rulebook.sama.gov.sa) · Taqdeer / Taqeem centre services and objections (taqdeer.taqeem.gov.sa, taqdeer.sa) · Taqeem–Najm remote assessment agreement (spa.gov.sa) · Medgulf motor claim procedure (medgulf.com.sa) · Najm Repair Network (najm.sa) · Parts procurement market (tashweesh.net, axxion.co) · Tammat pilot decision 2026-12-20. Full links: docs/design/claims-workflow.md.`;
+</script>
+</body>
+</html>

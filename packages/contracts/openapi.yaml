@@ -1,0 +1,220 @@
+openapi: 3.1.0
+info:
+  title: Tammat Core API
+  version: 0.1.0
+  description: |
+    The claims record every party's app connects to (docs/decisions/ADR-0002).
+    Each organisation calls it from its own server with its own key; a driver uses the claim link
+    sent to their phone. A key only ever sees what its party may see. Workflow and legal clocks:
+    docs/design/claims-workflow.md. Webhook body: events.schema.json.
+
+    Every error has the shape { error: { code, message, next } }: what happened and what to do next.
+servers:
+  - url: https://core.tammat.example/v1
+security:
+  - orgKey: []
+  - claimLink: []
+paths:
+  /health:
+    get:
+      summary: Is Core up
+      security: []
+      responses: { "200": { description: OK } }
+  /me:
+    get:
+      summary: Who this key belongs to
+      responses: { "200": { description: The organisation or driver, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } } }
+  /accidents:
+    post:
+      summary: Najm issues an accident report; Core opens one claim per car
+      description: Najm keys only. The same reference sent twice returns the first result with duplicate=true.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AccidentReport" } } } }
+      responses:
+        "201": { description: Claims opened }
+        "200": { description: Already received (duplicate=true) }
+        "400": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /claims:
+    get:
+      summary: The claims this key may see, newest first, in this party's view
+      responses: { "200": { description: "{ claims: [...] }" } }
+  /claims/{id}:
+    parameters: [{ $ref: "#/components/parameters/ClaimId" }]
+    get:
+      summary: One claim, in this party's view
+      responses: { "200": { description: The view }, "404": { $ref: "#/components/responses/Error" } }
+  /claims/{id}/audit:
+    parameters: [{ $ref: "#/components/parameters/ClaimId" }]
+    get:
+      summary: Every change to the claim, each entry chained to the one before by SHA-256
+      description: Insurer and driver only. intact=false means an entry was altered.
+      responses: { "200": { description: "{ claimId, intact, entries }" } }
+  /claims/{id}/actions/{action}:
+    parameters:
+      - { $ref: "#/components/parameters/ClaimId" }
+      - name: action
+        in: path
+        required: true
+        description: One workflow step. Who may take each one is in x-actions below.
+        schema: { $ref: "#/components/schemas/Action" }
+      - name: If-Match
+        in: header
+        required: false
+        description: The claim version you loaded. Core refuses with 409 version_conflict if it changed.
+        schema: { type: string }
+    post:
+      summary: Take one step on a claim
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses:
+        "200": { description: The claim after the step, in your view }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /rfqs:
+    get:
+      summary: Parts requests sent to this supplier, with the car (no plate, no driver) and its own quote
+      responses: { "200": { description: "{ rfqs: [...] }" } }
+  /orgs:
+    get:
+      summary: Connected organisations of one type
+      description: Insurers may list centre, workshop, supplier and tow. Drivers may list centre.
+      parameters: [{ name: type, in: query, required: true, schema: { enum: [centre, workshop, supplier, tow] } }]
+      responses: { "200": { description: "{ orgs: [{ id, type, name, city }] }" } }
+  /webhook:
+    put:
+      summary: Set this organisation's webhook address; returns a new signing secret once
+      description: https only, and never a private or local address.
+      requestBody: { content: { application/json: { schema: { type: object, required: [url], properties: { url: { type: string } } } } } }
+      responses: { "200": { description: "{ url, secret }" } }
+  /events:
+    get:
+      summary: Pull this key's events in order (for apps without a public webhook address)
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses: { "200": { description: "{ events: [...], next }" } }
+
+components:
+  securitySchemes:
+    orgKey:
+      type: http
+      scheme: bearer
+      description: "tmk_<orgId>.<secret>. Made with apps/core/admin.mjs, shown once. Server-to-server only: Core refuses it from a browser."
+    claimLink:
+      type: http
+      scheme: bearer
+      description: "tmd_<claimId>.<secret>, from the link texted to the driver. Sees that one claim."
+  parameters:
+    ClaimId: { name: id, in: path, required: true, schema: { type: string, pattern: "^clm-[0-9a-f]{12}$" } }
+  responses:
+    Error:
+      description: What happened and what to do next
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, next]
+          properties: { code: { type: string }, message: { type: string }, next: { type: string } }
+    Me:
+      type: object
+      properties: { type: { enum: [najm, centre, insurer, workshop, supplier, tow, driver] }, id: { type: string }, name: { type: [string, "null"] } }
+    AccidentReport:
+      type: object
+      required: [reference, occurredAt, location, parties]
+      description: Liability shares are Najm's decision and must add up to 100. Core routes the claim with them and never changes them.
+      properties:
+        reference: { type: string, maxLength: 40 }
+        occurredAt: { type: string, format: date-time }
+        location: { type: object, required: [city], properties: { city: { type: string }, text: { type: string } } }
+        parties:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items:
+            type: object
+            required: [liability, driver, vehicle, policy]
+            properties:
+              liability: { type: number, minimum: 0, maximum: 100 }
+              driver: { type: object, required: [name, phone], properties: { name: { type: string }, phone: { type: string, description: "Saudi mobile, 05XXXXXXXX or +9665XXXXXXXX" } } }
+              vehicle:
+                type: object
+                required: [plate, make, model, year]
+                properties: { plate: { type: string }, vin: { type: string, maxLength: 17 }, make: { type: string }, model: { type: string }, year: { type: integer }, color: { type: string } }
+              policy:
+                type: object
+                required: [type, insurer]
+                properties:
+                  type: { enum: [comprehensive, tpl] }
+                  insurer: { type: string, description: "The insurer's Core org id or its code" }
+                  number: { type: string }
+    Action:
+      type: string
+      enum:
+        - claim.acknowledge
+        - assessment.book
+        - tow.request
+        - tow.accept
+        - tow.deliver
+        - assessment.issue
+        - assessment.accept
+        - assessment.object
+        - claim.accept
+        - claim.reject
+        - route.choose
+        - repair.assign
+        - rfq.issue
+        - rfq.quote
+        - vehicle.receive
+        - supplement.request
+        - supplement.decide
+        - plan.propose
+        - plan.accept
+        - plan.decline
+        - repair.authorize
+        - parts.ship
+        - parts.receive
+        - repair.status
+        - vehicle.ready
+        - vehicle.deliver
+        - payment.release
+
+# Who takes each step, and its body. Statuses each step may start from are in apps/core/lib/machine.mjs.
+x-actions:
+  claim.acknowledge: { by: [insurer], body: {} }
+  assessment.book: { by: [driver, insurer], body: { centreId: string, at: date-time } }
+  tow.request: { by: [driver], body: { pickup: string } }
+  tow.accept: { by: [tow], body: { etaMinutes: integer } }
+  tow.deliver: { by: [tow], body: {} }
+  assessment.issue:
+    by: [centre]
+    body: { lines: "[{ part, action: replace|repair|paint, qty, partPrice (replace only), hours, paint: bool }]", labourRate: number, paintRate: number, photos: "[sha256]", notes: string }
+    note: A second report after an objection is sent as assessment.revised.
+  assessment.accept: { by: [driver], body: {} }
+  assessment.object: { by: [driver], body: { reason: string }, note: Within 10 working days of the report. }
+  claim.accept: { by: [insurer], body: { deductible: number }, note: Comprehensive claims go straight to the repair route. }
+  claim.reject: { by: [insurer], body: { reason: string } }
+  route.choose: { by: [driver], body: { route: cash|repair }, note: Third-party claims only. Cash is off in the pilot. }
+  repair.assign: { by: [insurer], body: { workshopId: string } }
+  rfq.issue: { by: [insurer, workshop], body: { supplierIds: "[string]", lineIds: "[string], default all parts to replace", hours: integer }, note: Which of the two sends it is the insurer's rfqIssuer setting (default insurer). }
+  rfq.quote: { by: [supplier], body: { rfqId: string, lines: "[{ lineId, price, kind: oem|aftermarket|used, days }]", note: string } }
+  vehicle.receive: { by: [workshop], body: {} }
+  supplement.request: { by: [workshop], body: { part: string, action: string, qty: integer, partPrice: number, hours: number, reason: string, photos: "[sha256], at least 1" } }
+  supplement.decide: { by: [insurer], body: { supplementId: string, decision: approve|decline, note: "string, required to decline" } }
+  plan.propose:
+    by: [insurer]
+    body: { choices: "[{ lineId, supplierId, rfqId } or { lineId, workshopPrice, kind, days }]", days: integer, note: string }
+    note: Every part to replace needs a price at or below the assessed price, or an approved supplement.
+  plan.accept: { by: [driver], body: { planVersion: integer } }
+  plan.decline: { by: [driver], body: { planVersion: integer, reason: string } }
+  repair.authorize: { by: [insurer], body: {}, note: Needs the driver's acceptance when the plan says needsDriver. Issues purchase orders and the work order. }
+  parts.ship: { by: [supplier], body: { orderId: string } }
+  parts.receive: { by: [workshop], body: { orderId: string } }
+  repair.status: { by: [workshop], body: { stage: disassembly|bodywork|parts_fitting|paint|assembly|quality_check } }
+  vehicle.ready: { by: [workshop], body: {}, note: Every parts order must be received first. }
+  vehicle.deliver: { by: [driver], body: { accepted: true, signedName: string } }
+  payment.release: { by: [insurer], body: {}, note: "Pays the workshop and suppliers on a repair, or the claimant on cash. Closes the claim." }

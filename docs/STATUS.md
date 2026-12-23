@@ -15,7 +15,8 @@ Legend: 🟢 done · 🟡 in progress / partial · 🔴 blocked · ⚪ not start
 | iOS: xtool local build on this PC | 🔴 | Needs WSL Swift 6.4 toolchain, Xcode.xip download (Apple ID), `xtool setup` — owner action |
 | Design tokens | 🟢 | packages/design-tokens/tokens.json from owner reference; generator checked in CI |
 | Android app | ⚪ | Needs Android SDK on the build machine (not installed) |
-| Professional portals | ⚪ | ADR-0002 pending |
+| Professional portals | 🟡 | ADR-0002 proposed 2026-12-23 (separate apps connected through Tammat Core); stage 1 of 5 built. Portals still run inside apps/evaluator until stages 2–4 move each one out |
 | Repair flow: workshop portal, parts supplier portal, insurer approval (apps/evaluator /workshop/, /supplier/, insurer "Repair & workshop" tab) | 🟡 | 55-check API flow test and a browser walkthrough (Arabic, English, phone width) passed on a local server 2026-12-23. Not yet used by a real workshop or supplier; dark mode not built (no portal has one) |
-| API + contracts | ⚪ | — |
+| API + contracts | 🟡 | packages/contracts/openapi.yaml + events.schema.json; apps/core implements them. `cd apps/core && npm test`: 19 tests passed locally 2026-12-23 (full claim from Najm report to payment over HTTP, per-party visibility, signed webhooks, price ceiling, legal clocks, audit chain, contract match). Not deployed; no app calls it yet (stage 2). Webhooks are resolved and checked at send time, pinned to the checked address, and never follow redirects |
+| Driver web demo: no admin portal | 🟢 | Settings and menu links to admin.html removed; admin.html, admin.js, manifest-admin removed; offline cache bumped to tammat-v11 |
 | App Store / Play release pipeline | ⚪ | Needs Apple Developer + Play Console accounts |

@@ -24,3 +24,6 @@ apps/evaluator/TOW-CODE.local.txt
 apps/evaluator/NAJM-CODE.local.txt
 apps/evaluator/WORKSHOP-CODES.local.txt
 apps/evaluator/SUPPLIER-CODES.local.txt
+
+# Tammat Core data (claims, keys, webhook secrets)
+apps/core/data/

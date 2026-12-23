@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tammat.sa/contracts/events.schema.json",
+  "title": "Tammat Core webhook delivery",
+  "description": "The body Core POSTs to an app's webhook, and each item of GET /v1/events. It carries ids only, never personal data: fetch GET /v1/claims/{claimId} for what your key may see. Verify the Tammat-Signature header: t=<unix seconds>,v1=<hex HMAC-SHA256 of `${t}.${raw body}` with your webhook secret>. The same event id may arrive more than once; apply it once.",
+  "type": "object",
+  "required": ["id", "type", "claimId", "occurredAt", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^evt_[0-9a-f]{16}$" },
+    "seq": { "type": "integer", "description": "Order in Core's event log. Present in GET /v1/events only." },
+    "type": {
+      "type": "string",
+      "enum": [
+        "claim.opened", "claim.acknowledged", "claim.accepted", "claim.rejected", "claim.closed",
+        "assessment.booked", "assessment.issued", "assessment.revised", "assessment.accepted", "assessment.objected",
+        "tow.requested", "tow.accepted", "tow.delivered",
+        "route.chosen", "repair.assigned",
+        "rfq.issued", "rfq.quoted",
+        "vehicle.received", "supplement.requested", "supplement.decided",
+        "plan.proposed", "plan.accepted", "plan.declined",
+        "repair.authorized", "po.issued", "parts.shipped", "parts.received",
+        "repair.status", "vehicle.ready", "vehicle.delivered",
+        "payment.released",
+        "clock.breached", "clock.expired"
+      ]
+    },
+    "claimId": { "type": "string", "pattern": "^clm-[0-9a-f]{12}$" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "at": { "type": "string", "format": "date-time", "description": "Same as occurredAt, in GET /v1/events." },
+    "data": {
+      "type": "object",
+      "description": "Ids for the event, when it has them.",
+      "additionalProperties": false,
+      "properties": {
+        "accidentId": { "type": "string" },
+        "rfqId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "supplementId": { "type": "string" },
+        "decision": { "enum": ["approve", "decline"] },
+        "planVersion": { "type": "integer" },
+        "stage": { "type": "string" },
+        "clock": { "enum": ["acknowledge", "decide", "objection_window", "objection_answer", "settle"] },
+        "owner": { "enum": ["insurer", "centre", "driver"] }
+      }
+    }
+  }
+}
