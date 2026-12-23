@@ -198,8 +198,8 @@ fun CasesScreen(
           title = s.casesEmptyTitle,
           body = s.casesEmptyBody,
           icon = Icons.Rounded.Folder,
-          actionLabel = s.actionStartReport,
-          onAction = onStartReport,
+          actionLabel = if (com.example.app.Features.SELF_REPORT) s.actionStartReport else null,
+          onAction = if (com.example.app.Features.SELF_REPORT) onStartReport else null,
           modifier = Modifier.padding(horizontal = TammatTheme.spacing.lg),
         )
       }
@@ -240,7 +240,7 @@ fun CasesScreen(
       }
     }
 
-    item {
+    if (com.example.app.Features.SELF_REPORT) item {
       Spacer(Modifier.height(TammatTheme.spacing.xs))
       PrimaryButton(
         text = s.actionStartReport,

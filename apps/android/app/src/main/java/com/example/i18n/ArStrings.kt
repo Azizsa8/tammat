@@ -140,7 +140,7 @@ object ArStrings : TammatStrings {
   override val vehiclesPlateDigitsLabel = "أرقام اللوحة (حتى 4 أرقام)"
   override val vehiclesPlateDigitsPlaceholder = "1234"
   override val vehiclesPlateLatinPreview = "المقابل اللاتيني الرسمي"
-  override val vehiclesVinLabel = "رقم الهيكل VIN (اختياري)"
+  override val vehiclesVinLabel = "رقم الهيكل VIN (لازم عشان توصلك تقارير نجم)"
   override val vehiclesVinPlaceholder = "4T1..."
   override val vehiclesAddedToast = "تم حفظ المركبة محلياً واختيارها."
   override val vehiclesValidationHint = "أدخل الشركة والطراز و3 حروف عربية مع رقم اللوحة."

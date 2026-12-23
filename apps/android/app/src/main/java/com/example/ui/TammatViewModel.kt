@@ -544,6 +544,72 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
+  // ---------- Najm-issued accidents ----------
+  // The driver does not report: a Najm officer issues the report and this phone picks it up by
+  // plate number plus full VIN. Reports live in app-private files, apart from the Room cases.
+
+  private val najmClient = com.example.data.NajmClient(application.filesDir)
+  private val _najmReports = MutableStateFlow<List<com.example.data.NajmReport>>(emptyList())
+  val najmReports: StateFlow<List<com.example.data.NajmReport>> = _najmReports
+  private var najmPolling = false
+
+  init {
+    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { _najmReports.value = najmClient.stored() }
+  }
+
+  /** Cars this phone can ask Najm about. A car without a full 17-character VIN is never sent. */
+  val najmReadyCars: Int
+    get() = uiState.value.vehicles.count { com.example.data.NajmClient.vinOf(it.vin).length == 17 }
+
+  /** Asks the server once. New reports are saved, shown on Home and announced with a notification. */
+  fun pollNajm(onFresh: (List<com.example.data.NajmReport>) -> Unit = {}) {
+    if (najmPolling) return
+    najmPolling = true
+    viewModelScope.launch {
+      try {
+        val cars =
+          repository.vehicles.first().mapNotNull { v ->
+            val vin = com.example.data.NajmClient.vinOf(v.vin)
+            val (letters, digits) = com.example.data.NajmClient.splitPlate(v.plateEn.ifBlank { v.plateAr })
+            if (vin.length == 17 && letters.isNotEmpty() && digits.isNotEmpty())
+              com.example.data.NajmClient.Car(letters, digits, vin)
+            else null
+          }
+        when (val r = najmClient.poll(cars)) {
+          is com.example.data.NajmClient.PollResult.Ok ->
+            if (r.fresh.isNotEmpty()) {
+              _najmReports.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { najmClient.stored() }
+              onFresh(r.fresh)
+            }
+          else -> Unit
+        }
+      } finally {
+        najmPolling = false
+      }
+    }
+  }
+
+  /** Set when the driver taps a Najm notification; the app shell opens the report and clears it. */
+  val pendingNajm = MutableStateFlow<String?>(null)
+
+  fun openNajmFromNotification(accidentId: String) {
+    if (Regex("^acc-[a-f0-9]{24}$").matches(accidentId)) pendingNajm.value = accidentId
+  }
+
+  fun consumePendingNajm() {
+    pendingNajm.value = null
+  }
+
+  fun markNajmSeen(accidentId: String) {
+    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      najmClient.markSeen(accidentId)
+      _najmReports.value = najmClient.stored()
+    }
+  }
+
+  suspend fun najmPhoto(report: com.example.data.NajmReport, photoId: String, maxSide: Int): android.graphics.Bitmap? =
+    najmClient.photo(report, photoId, maxSide)
+
   private data class MetaSlice(
     val filter: CasesFilter,
     val loadState: DataLoadState,

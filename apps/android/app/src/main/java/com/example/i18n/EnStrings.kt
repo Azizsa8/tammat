@@ -140,7 +140,7 @@ object EnStrings : TammatStrings {
   override val vehiclesPlateDigitsLabel = "Plate digits (up to 4 digits)"
   override val vehiclesPlateDigitsPlaceholder = "1234"
   override val vehiclesPlateLatinPreview = "Official Latin transliteration"
-  override val vehiclesVinLabel = "VIN (optional)"
+  override val vehiclesVinLabel = "VIN (needed to receive Najm reports)"
   override val vehiclesVinPlaceholder = "4T1..."
   override val vehiclesAddedToast = "Vehicle saved locally and selected."
   override val vehiclesValidationHint = "Enter make, model, 3 Arabic letters, and plate digits."

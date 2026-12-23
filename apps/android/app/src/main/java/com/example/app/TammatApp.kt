@@ -65,6 +65,8 @@ import com.example.ui.theme.TammatTheme
 import com.example.voice.VoiceLayer
 import com.example.voice.VoiceNav
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.repeatOnLifecycle
 
 object TammatRoutes {
   const val HOME = "home"
@@ -83,6 +85,8 @@ object TammatRoutes {
   const val SETTINGS_DEVELOPER = "settings/developer"
   const val NOT_FOUND = "not_found"
   const val WORKSHOPS = "workshops?caseId={caseId}"
+  const val NAJM_REPORT = "najm/{accidentId}"
+  const val NAJM_HOW = "najm-how"
 
   fun reportCapture(caseId: String) = "report/capture/$caseId"
   fun reportDetails(caseId: String) = "report/details/$caseId"
@@ -91,6 +95,7 @@ object TammatRoutes {
   fun caseDetail(caseId: String) = "cases/$caseId"
   fun caseCoverage(caseId: String) = "cases/$caseId/coverage"
   fun caseRequestedCapture(caseId: String) = "cases/$caseId/requested-capture"
+  fun najmReport(accidentId: String) = "najm/$accidentId"
   fun workshops(caseId: String? = null) = if (caseId == null) "workshops" else "workshops?caseId=$caseId"
 }
 
@@ -101,6 +106,8 @@ fun TammatApp(viewModel: TammatViewModel) {
     withContext(Dispatchers.IO) { runCatching { WorkshopDirectory.ensureLoaded(appContext) } }
   }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val najmReports by viewModel.najmReports.collectAsStateWithLifecycle()
+  val pendingNajm by viewModel.pendingNajm.collectAsStateWithLifecycle()
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = backStackEntry?.destination?.route ?: TammatRoutes.HOME
@@ -120,6 +127,7 @@ fun TammatApp(viewModel: TammatViewModel) {
       currentRoute.startsWith("report/review") ||
       currentRoute.startsWith("report/submitted") ||
       currentRoute.startsWith("cases/") ||
+      currentRoute.startsWith("najm") ||
       currentRoute == TammatRoutes.NOTIFICATIONS
   val c = TammatTheme.colors
   val s = TammatTheme.strings
@@ -129,7 +137,46 @@ fun TammatApp(viewModel: TammatViewModel) {
   val slidePx = with(density) { motion.pageSlideOffset.roundToPx() }
   val dirSign = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
 
+  // Najm reports: ask the server while the app is on screen, notify on a new one, open it from the notification.
+  val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+  LaunchedEffect(lifecycleOwner) {
+    lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+      while (true) {
+        viewModel.pollNajm { fresh ->
+          val ns = com.example.i18n.najmStringsFor(viewModel.preferences.value.language)
+          fresh.forEach { com.example.features.najm.NajmNotifier.notify(appContext, it, ns) }
+          viewModel.showToast(ns.notifTitle)
+        }
+        kotlinx.coroutines.delay(15_000L)
+      }
+    }
+  }
+  val notifPermission =
+    androidx.activity.compose.rememberLauncherForActivityResult(
+      androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) {}
+  var askedNotif by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+  LaunchedEffect(uiState.showColdSplash) {
+    if (!uiState.showColdSplash && !askedNotif && android.os.Build.VERSION.SDK_INT >= 33 &&
+      androidx.core.content.ContextCompat.checkSelfPermission(appContext, android.Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+      askedNotif = true
+      notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+  }
+  LaunchedEffect(pendingNajm) {
+    pendingNajm?.let { id ->
+      navController.navigate(TammatRoutes.najmReport(id)) { launchSingleTop = true }
+      viewModel.consumePendingNajm()
+    }
+  }
+
   fun navigateTab(tab: TammatTab) {
+    if (tab == TammatTab.REPORT && !Features.SELF_REPORT) {
+      navController.navigate(TammatRoutes.NAJM_HOW) { launchSingleTop = true }
+      return
+    }
     if (tab == TammatTab.REPORT) {
       navController.navigate(TammatRoutes.REPORT) {
         launchSingleTop = true
@@ -211,6 +258,24 @@ fun TammatApp(viewModel: TammatViewModel) {
                 onTowRequested = { viewModel.showToast(s.towRequestedToast) },
                 onOpenWorkshops = { navController.navigate(TammatRoutes.workshops()) { launchSingleTop = true } },
                 onRefresh = { viewModel.refresh(isInitial = false) },
+                najmReports = najmReports,
+                najmReadyCars = uiState.vehicles.count { com.example.data.NajmClient.vinOf(it.vin).length == 17 },
+                onOpenNajm = { id -> navController.navigate(TammatRoutes.najmReport(id)) { launchSingleTop = true } },
+              )
+            }
+
+            composable(TammatRoutes.NAJM_REPORT) { entry ->
+              com.example.features.najm.NajmReportScreen(
+                accidentId = entry.arguments?.getString("accidentId").orEmpty(),
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+              )
+            }
+
+            composable(TammatRoutes.NAJM_HOW) {
+              com.example.features.najm.NajmHowItWorksScreen(
+                onBack = { navController.popBackStack() },
+                onOpenVehicles = { navController.navigate(TammatRoutes.SETTINGS_VEHICLES) { launchSingleTop = true } },
               )
             }
 

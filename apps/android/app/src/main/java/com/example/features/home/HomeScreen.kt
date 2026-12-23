@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
@@ -109,6 +110,9 @@ fun HomeScreen(
   onTowRequested: () -> Unit,
   onRefresh: () -> Unit,
   onOpenWorkshops: () -> Unit = {},
+  najmReports: List<com.example.data.NajmReport> = emptyList(),
+  najmReadyCars: Int = 1,
+  onOpenNajm: (String) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -210,6 +214,17 @@ fun HomeScreen(
               testTag = "home_notifications_button",
             )
           }
+        }
+
+        // Najm-issued reports: new ones first, where the driver looks before anything else.
+        item {
+          com.example.features.najm.NajmHomeSection(
+            reports = najmReports,
+            readyCars = najmReadyCars,
+            onOpen = onOpenNajm,
+            onOpenVehicles = onOpenVehicles,
+            modifier = Modifier.padding(horizontal = TammatTheme.spacing.lg),
+          )
         }
 
         if (isTwoColumn) {
@@ -390,8 +405,8 @@ fun HomeScreen(
             .padding(horizontal = TammatTheme.spacing.lg, vertical = TammatTheme.spacing.sm),
       ) {
         PrimaryButton(
-          text = s.homeReportAccidentCta,
-          leadingIcon = Icons.Rounded.PhotoCamera,
+          text = if (com.example.app.Features.SELF_REPORT) s.homeReportAccidentCta else com.example.features.najm.najmStrings().homeCta,
+          leadingIcon = if (com.example.app.Features.SELF_REPORT) Icons.Rounded.PhotoCamera else Icons.Rounded.Phone,
           onClick = onStartReport,
           testTag = "home_report_accident_button",
         )
@@ -539,8 +554,8 @@ private fun HeroCarSection(
     if (showPrimaryInside) {
       Spacer(Modifier.height(TammatTheme.spacing.lg))
       PrimaryButton(
-        text = s.homeReportAccidentCta,
-        leadingIcon = Icons.Rounded.PhotoCamera,
+        text = if (com.example.app.Features.SELF_REPORT) s.homeReportAccidentCta else com.example.features.najm.najmStrings().homeCta,
+        leadingIcon = if (com.example.app.Features.SELF_REPORT) Icons.Rounded.PhotoCamera else Icons.Rounded.Phone,
         onClick = onStartReport,
         testTag = "home_report_accident_button_desktop",
       )
