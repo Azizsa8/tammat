@@ -44,20 +44,27 @@ export async function createCore({
     events.push(ev);
     await store.appendLine("events.jsonl", ev);
     for (const orgId of ev.to) if (orgs.get(orgId)?.webhook) outbox.push({ eventId: ev.id, seq: ev.seq, orgId, attempts: 0, nextAt: ev.at });
+    await saveOutbox();
     const text = driverText(type, { plate: c.party.vehicle.plate, insurer: orgs.get(c.insurerId)?.name || "", link: c._link || config.driverAppUrl });
     if (text) await notify({ to: c.party.driver.phone, claimId: c.id, type, text, at: ev.at });
     return ev;
   }
 
-  let delivering = null;
-  async function deliverDue() {
-    if (delivering) return delivering;
-    delivering = (async () => {
-      const t = now();
-      // Each organisation's deliveries run on their own, in order, so a slow app can't hold up the others.
-      const byOrg = new Map();
-      for (const job of outbox.filter((j) => !j.failed && j.nextAt <= t)) (byOrg.get(job.orgId) || byOrg.set(job.orgId, []).get(job.orgId)).push(job);
-      await Promise.all([...byOrg.values()].map(async (jobs) => { for (const job of jobs) {
+  // Each organisation's queue drains on its own, in order, at most 25 deliveries per run, so a slow
+  // or failing app can't hold up anyone else's.
+  const inFlight = new Map();
+  const saveOutbox = () => store.writeJson("outbox.json", outbox.filter((j) => !j.done));
+  function deliverDue() {
+    const t = now(), byOrg = new Map();
+    for (const job of outbox.filter((j) => !j.done && !j.failed && j.nextAt <= t)) (byOrg.get(job.orgId) || byOrg.set(job.orgId, []).get(job.orgId)).push(job);
+    const runs = [...byOrg].map(([orgId, jobs]) => {
+      if (!inFlight.has(orgId)) inFlight.set(orgId, drain(jobs.slice(0, 25), t).catch((e) => console.error("core: webhook delivery", e.message)).finally(() => inFlight.delete(orgId)));
+      return inFlight.get(orgId);
+    });
+    return Promise.all(runs);
+  }
+  async function drain(jobs, t) {
+      for (const job of jobs) {
         const org = orgs.get(job.orgId), ev = events.find((e) => e.id === job.eventId);
         if (!org?.webhook || !ev) { job.done = true; continue; }
         const body = JSON.stringify({ id: ev.id, type: ev.type, claimId: ev.claimId, occurredAt: ev.at, data: ev.data });
@@ -74,12 +81,10 @@ export async function createCore({
         if (ok) job.done = true;
         else if (job.attempts >= BACKOFF_S.length) Object.assign(job, { failed: true, lastError: error });
         else Object.assign(job, { nextAt: new Date(Date.parse(t) + BACKOFF_S[job.attempts] * 1000).toISOString(), lastError: error });
+        await saveOutbox();
         if (!ok) break; // keep this org's order: later events wait for the retry
-      } }));
+      }
       outbox = outbox.filter((j) => !j.done);
-      await store.writeJson("outbox.json", outbox);
-    })().finally(() => { delivering = null; });
-    return delivering;
   }
 
   // ---------- audit log: each entry carries the hash of the one before it ----------
@@ -270,7 +275,9 @@ export async function createCore({
       // The insurer sees every entry in full. The driver sees every step and its hash, and the
       // details only of steps the driver, Najm or Core took (no supplier prices, no internal notes).
       const entries = actor.type === "insurer" ? c.audit : c.audit.map(({ seq, at, actor: who, action, prevHash, hash, payload }) =>
-        ({ seq, at, actor: { type: who.type }, action, prevHash, hash, ...(["driver", "najm", "core"].includes(who.type) ? { payload } : {}) }));
+        ["driver", "najm", "core"].includes(who.type) ? { seq, at, actor: { type: who.type }, action, prevHash, hash, payload } : { seq, at, actor: { type: who.type }, action, details: "hidden" });
+      // Hashes of hidden steps are not sent: with the inputs known, a hash could be used to guess them.
+      // `intact` is checked here on the full log.
       return { body: { claimId: c.id, intact: auditIntact(c), entries } };
     }
     if (a === "claims" && b && c2 === "actions" && d && m === "POST") {

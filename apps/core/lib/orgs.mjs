@@ -25,22 +25,29 @@ function checkWebhookUrl(raw, allowLocal) {
 export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
   let orgs = [], mtime = 0;
   // The admin tool (admin.mjs) writes orgs.json from another process. Re-read it when it changes,
-  // so a rotated or disabled key stops working at once, and before every write, so a write here
-  // can't put back an old key.
+  // so a rotated or disabled key stops working at once. A read error keeps the last good list.
   const refresh = async () => {
     const m = await store.mtime("orgs.json");
-    if (m !== mtime) { orgs = await store.readJson("orgs.json", []); mtime = m; }
+    if (m === mtime) return;
+    try { orgs = await store.readJsonStrict("orgs.json", []); mtime = m; }
+    catch (e) { console.error("core: orgs.json could not be read; keeping the last good copy", e.message); }
   };
-  const save = async () => { await store.writeJson("orgs.json", orgs); mtime = await store.mtime("orgs.json"); };
+  // Every change: one at a time in this process and across processes, on a fresh read of the file.
+  const mutate = (fn) => store.withLock("orgs", () => store.withFileLock("orgs", async () => {
+    const m = await store.mtime("orgs.json");
+    if (m !== mtime) { orgs = await store.readJsonStrict("orgs.json", []); mtime = m; }
+    const out = await fn();
+    mtime = await store.writeJson("orgs.json", orgs);
+    return out;
+  }));
   const get = (id) => orgs.find((o) => o.id === id);
   return {
     load: refresh,
     refresh,
     list: (type) => orgs.filter((o) => !o.disabled && (!type || o.type === type)),
     get,
-    async create({ type, name, settings = {} }) {
+    create: ({ type, name, settings = {} }) => mutate(async () => {
       if (!ORG_TYPES.includes(type)) fail(400, "bad_field", `type must be one of: ${ORG_TYPES.join(", ")}.`, "Pick an organisation type.");
-      await refresh();
       const code = settings.code ? String(settings.code).trim() : "";
       if (type === "insurer" && code && orgs.some((o) => o.type === "insurer" && (o.settings?.code || "").toLowerCase() === code.toLowerCase()))
         fail(409, "code_taken", `Another insurer already uses the code ${code}.`, "Pick a different code.");
@@ -48,36 +55,29 @@ export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
       const id = `${type}-${hex(4)}`, key = `tmk_${id}.${hex(24)}`;
       const org = { id, type, name: String(name), settings, keyHash: sha256(key), createdAt: new Date().toISOString() };
       orgs.push(org);
-      await save();
       return { org, key };
-    },
-    async rotateKey(id) {
-      await refresh();
+    }),
+    rotateKey: (id) => mutate(async () => {
       const o = get(id);
       if (!o) fail(404, "org_not_found", "No organisation has this id.", "List organisations to find the id.");
       const key = `tmk_${id}.${hex(24)}`;
       o.keyHash = sha256(key);
-      await save();
       return key;
-    },
-    async update(id, patch) {
-      await refresh();
+    }),
+    update: (id, patch) => mutate(async () => {
       const o = get(id);
       if (!o) fail(404, "org_not_found", "No organisation has this id.", "List organisations to find the id.");
       Object.assign(o, patch);
-      await save();
       return o;
-    },
+    }),
     // A new signing secret every time the address is set; it is returned once.
-    async setWebhook(id, url) {
-      await refresh();
+    setWebhook: (id, url) => mutate(async () => {
       const o = get(id);
       const href = checkWebhookUrl(url, allowLocalWebhooks);
       const secret = `whsec_${hex(24)}`;
       o.webhook = { url: href, secret, setAt: new Date().toISOString() };
-      await save();
       return secret;
-    },
+    }),
     authenticate(header) {
       const m = KEY_RE.exec(header || "");
       if (!m) return null;

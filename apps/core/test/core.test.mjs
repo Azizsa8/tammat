@@ -54,7 +54,7 @@ before(async () => {
   }
   for (const k of ["ins", "supA"]) SECRET[k] = (await call(K[k], "PUT", "/v1/webhook", { url: `${hookBase}/${k}` })).j.secret;
 });
-after(async () => { srv.close(); hookSrv.close(); await rm(dir, { recursive: true, force: true }); });
+after(async () => { await core.deliverDue(); srv.close(); hookSrv.close(); await rm(dir, { recursive: true, force: true }); });
 
 test("working days skip Friday and Saturday", () => {
   assert.equal(addWorkingDays("2026-12-24T09:00:00Z", 1).slice(0, 10), "2026-12-27"); // Thu -> Sun
@@ -309,4 +309,16 @@ test("security fixes: audit view, tow view, key rotation, insurer codes, bad URL
   });
   assert.match(res, /^HTTP\/1\.1 400/);
   assert.equal((await call(null, "GET", "/v1/health")).s, 200);
+});
+
+test("a damaged orgs.json keeps the last good keys; hidden audit steps carry no hash", async () => {
+  const { writeFile, readFile } = await import("node:fs/promises");
+  const good = await readFile(join(dir, "orgs.json"), "utf8");
+  await new Promise((r) => setTimeout(r, 20));
+  await writeFile(join(dir, "orgs.json"), "{ not json");
+  assert.equal((await call(K.ins, "GET", "/v1/claims")).s, 200, "keys still work");
+  await writeFile(join(dir, "orgs.json"), good);
+  const hidden = (await call(driverToken(claimId), "GET", `/v1/claims/${claimId}/audit`)).j.entries.find((e) => e.action === "rfq.quote");
+  assert.equal(hidden.hash, undefined);
+  assert.equal(hidden.details, "hidden");
 });

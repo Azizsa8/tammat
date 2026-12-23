@@ -1,6 +1,7 @@
 // Core's own data folder. No other app reads it: they go through the API.
 // Claims and accidents are one JSON file each; writes go to a temp file and are renamed into place.
-import { mkdir, readFile, writeFile, rename, readdir, appendFile, stat } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, readdir, appendFile, stat, open, unlink } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 export async function openStore(dir) {
@@ -16,10 +17,32 @@ export async function openStore(dir) {
   const readJson = async (f, fallback) => {
     try { return JSON.parse(await readFile(join(dir, f), "utf8")); } catch { return fallback; }
   };
+  // Returns the written file's modification time, taken before the rename, so a caller can tell
+  // its own write from another process's write that lands right after.
   const writeJson = async (f, value) => {
-    const p = join(dir, f), tmp = `${p}.${process.pid}.tmp`;
+    const p = join(dir, f), tmp = `${p}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
     await writeFile(tmp, JSON.stringify(value, null, 1), { mode: 0o600 });
+    const { mtimeMs } = await stat(tmp);
     await rename(tmp, p);
+    return mtimeMs;
+  };
+  // Reads a JSON file: missing means `fallback`; any other failure throws (never silently empty).
+  const readJsonStrict = async (f, fallback) => {
+    try { return JSON.parse(await readFile(join(dir, f), "utf8")); } catch (e) { if (e.code === "ENOENT") return fallback; throw e; }
+  };
+  // A lock shared across processes (the server and admin.mjs): an exclusively created file.
+  // A lock older than 10 seconds is from a process that died and is removed.
+  const withFileLock = async (name, fn) => {
+    const p = join(dir, `${name}.lock`);
+    for (let i = 0; ; i++) {
+      try { const h = await open(p, "wx"); await h.close(); break; } catch (e) {
+        if (e.code !== "EEXIST") throw e;
+        try { if (Date.now() - (await stat(p)).mtimeMs > 10_000) await unlink(p).catch(() => {}); } catch {}
+        if (i > 250) throw new Error(`${name} is locked by another process`);
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    }
+    try { return await fn(); } finally { await unlink(p).catch(() => {}); }
   };
   const readLines = async (f) => {
     try { return (await readFile(join(dir, f), "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
@@ -36,7 +59,7 @@ export async function openStore(dir) {
   };
 
   return {
-    dir, claims, accidents, readJson, writeJson, readLines, appendLine, withLock, mtime,
+    dir, claims, accidents, readJson, readJsonStrict, writeJson, readLines, appendLine, withLock, withFileLock, mtime,
     saveClaim: (c) => { claims.set(c.id, c); return writeJson(join("claims", `${c.id}.json`), c); },
     saveAccident: (a) => { accidents.set(a.id, a); return writeJson(join("accidents", `${a.id}.json`), a); },
   };
