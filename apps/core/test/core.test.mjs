@@ -160,7 +160,7 @@ test("suppliers quote; the assessed price is the ceiling", async () => {
   assert.equal((await act(K.supB, claimId, "rfq.quote", { rfqId, lines: [{ lineId: bumper, price: 1300, kind: "aftermarket", days: 3 }, { lineId: lamp, price: 800, kind: "oem", days: 2 }] })).s, 200);
   const sB = (await call(K.supB, "GET", `/v1/claims/${claimId}`)).j;
   assert.equal(sB.rfqs[0].myQuote.supplierId, ID.supB);
-  assert.ok(!JSON.stringify(sB).includes("950"), "a supplier never sees another supplier's prices");
+  assert.ok(!/"price":(950|1400)\b/.test(JSON.stringify(sB)), "a supplier never sees another supplier's prices");
   const over = await act(K.ins, claimId, "plan.propose", { choices: [{ lineId: bumper, supplierId: ID.supA, rfqId }, { lineId: lamp, supplierId: ID.supA, rfqId }] });
   assert.equal(over.s, 409);
   assert.equal(over.j.error.code, "above_ceiling");
