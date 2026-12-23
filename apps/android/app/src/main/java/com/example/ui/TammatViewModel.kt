@@ -525,6 +525,7 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
           _loadState.value = DataLoadState.Ready
           _isOfflineFallback.value = false
           _selectedCaseId.value = null
+          clearNajm()
           showToast(doneToast)
         }
         .onFailure {
@@ -548,7 +549,7 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
   // The driver does not report: a Najm officer issues the report and this phone picks it up by
   // plate number plus full VIN. Reports live in app-private files, apart from the Room cases.
 
-  private val najmClient = com.example.data.NajmClient(application.filesDir)
+  private val najmClient = com.example.data.NajmClient(application.noBackupFilesDir)
   private val _najmReports = MutableStateFlow<List<com.example.data.NajmReport>>(emptyList())
   val najmReports: StateFlow<List<com.example.data.NajmReport>> = _najmReports
   private var najmPolling = false
@@ -598,6 +599,17 @@ class TammatViewModel(application: Application) : AndroidViewModel(application) 
 
   fun consumePendingNajm() {
     pendingNajm.value = null
+  }
+
+  /** Reset: Najm reports, photos and the device key go, and their notifications are withdrawn. */
+  private fun clearNajm() {
+    val app = getApplication<Application>()
+    val ids = _najmReports.value.map { it.accidentId }
+    _najmReports.value = emptyList()
+    pendingNajm.value = null
+    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { najmClient.clear() }
+    val nm = androidx.core.app.NotificationManagerCompat.from(app)
+    ids.forEach { runCatching { nm.cancel(it.hashCode()) } }
   }
 
   fun markNajmSeen(accidentId: String) {

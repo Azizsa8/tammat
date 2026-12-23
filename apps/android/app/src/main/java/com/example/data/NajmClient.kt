@@ -75,14 +75,15 @@ data class NajmReport(
  * for that plate and full VIN, links itself to the party's case with a random device key, and keeps a
  * copy of the report in app-private storage. The server never matches on the plate alone.
  */
-class NajmClient(private val filesDir: File) {
+class NajmClient(baseDir: File) {
   private val client =
     OkHttpClient.Builder()
       .connectTimeout(15, TimeUnit.SECONDS)
       .readTimeout(30, TimeUnit.SECONDS)
       .build()
   private val json = "application/json; charset=utf-8".toMediaType()
-  private val dir = File(filesDir, "najm").apply { mkdirs() }
+  // Pass Context.noBackupFilesDir: the device key and the reports must never travel in a backup or a device transfer.
+  private val dir = File(baseDir, "najm").apply { mkdirs() }
 
   /** A car this phone can ask about. Only cars with a full 17-character VIN are sent. */
   data class Car(val plateLetters: String, val plateDigits: String, val vin: String)
@@ -93,12 +94,24 @@ class NajmClient(private val filesDir: File) {
     data class Failed(val code: Int) : PollResult
   }
 
-  /** 64 hex characters, made once per install and never sent anywhere except the Tammat server. */
-  val deviceKey: String by lazy {
-    val f = File(dir, "device.key")
-    val existing = runCatching { f.readText().trim() }.getOrNull()
-    if (existing != null && KEY_RE.matches(existing)) existing
-    else hex(32).also { f.writeText(it) }
+  /** 64 hex characters, made once per install (or after a reset) and never sent anywhere except the Tammat server. */
+  @Volatile private var cachedKey: String? = null
+  val deviceKey: String
+    get() = cachedKey ?: synchronized(this) {
+      cachedKey ?: run {
+        dir.mkdirs()
+        val f = File(dir, "device.key")
+        val existing = runCatching { f.readText().trim() }.getOrNull()
+        (if (existing != null && KEY_RE.matches(existing)) existing else hex(32).also { f.writeText(it) }).also { cachedKey = it }
+      }
+    }
+
+  /** Deletes every stored report, cached photo and the device key. The next request makes a new key. */
+  fun clear() {
+    synchronized(this) {
+      dir.listFiles().orEmpty().forEach { it.delete() }
+      cachedKey = null
+    }
   }
 
   fun stored(): List<NajmReport> =
