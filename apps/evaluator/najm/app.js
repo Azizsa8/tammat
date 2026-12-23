@@ -324,20 +324,36 @@
     });
   }
   const pid = () => "p" + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  async function uploadBlob(blob, cat, party, label) {
+  // The party a photo belongs to is fixed as a uid when the officer picks the files, before anything is
+  // awaited, so removing or reordering parties while photos upload can't move them to someone else.
+  // A party added since the last save gets its uid now, and is saved before any photo names it.
+  async function ensureIds() {
+    if (cur.parties.some((p) => !/^[0-9a-f]{16}$/.test(p.uid || ""))) { giveIds(); await saveNow(); }
+  }
+  async function ownerUid(party) {
+    if (party === "" || party == null) return "";
+    giveIds();
+    const u = cur.parties[+party]?.uid || ""; // fixed here, before anything is awaited
+    await ensureIds(); await saveNow();
+    return u;
+  }
+  async function uploadBlob(blob, cat, partyUid, label) {
     const id = pid(); uploading.add(id); $("#photos").innerHTML = photosHTML();
-    try { cur = await api(`/api/accidents/${cur.id}/photos/${id}?cat=${encodeURIComponent(cat)}&party=${encodeURIComponent(party)}&partyUid=${encodeURIComponent(cur.parties[party]?.uid || "")}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
+    try { cur = await api(`/api/accidents/${cur.id}/photos/${id}?cat=${encodeURIComponent(cat)}&partyUid=${encodeURIComponent(partyUid)}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
     catch { toast(t("uploadFail")); }
     finally { uploading.delete(id); const el = $("#photos"); if (el) el.innerHTML = photosHTML(); refreshChecks(); }
   }
   async function uploadFiles(files) {
     const cat = $("[data-k=_cat]").value, party = $("[data-k=_party]").value, label = $("#phLabel").value.trim();
-    for (const f of files.slice(0, 20)) { try { await uploadBlob(await toJpeg(f), cat, party, label); } catch { toast(t("uploadFail")); } }
+    const partyUid = await ownerUid(party);
+    for (const f of files.slice(0, 20)) { try { await uploadBlob(await toJpeg(f), cat, partyUid, label); } catch { toast(t("uploadFail")); } }
   }
   // Clearly marked illustrations, so the demo can run without real accident photos.
   async function samplePhotos() {
     const items = [["scene", "", lang === "ar" ? "مشهد التقاطع" : "Junction scene"], ...cur.parties.slice(0, 3).map((p, i) => ["damage", String(i), `${t("party")} ${partyLetter(i)}`])];
-    for (const [cat, party, label] of items) {
+    await ensureIds();
+    const uids = items.map(([, p]) => (p === "" ? "" : cur.parties[+p]?.uid || ""));
+    for (const [n, [cat, party, label]] of items.entries()) {
       const c = document.createElement("canvas"); c.width = 1200; c.height = 900; const g = c.getContext("2d");
       const grd = g.createLinearGradient(0, 0, 0, 900); grd.addColorStop(0, "#c9d6e3"); grd.addColorStop(1, "#7d8b99"); g.fillStyle = grd; g.fillRect(0, 0, 1200, 900);
       g.fillStyle = "#3b3f45"; g.fillRect(0, 560, 1200, 340); g.strokeStyle = "#e8e2c8"; g.lineWidth = 10; g.setLineDash([60, 40]); g.beginPath(); g.moveTo(0, 730); g.lineTo(1200, 730); g.stroke(); g.setLineDash([]);
@@ -348,7 +364,7 @@
       g.fillText(lang === "ar" ? "صورة توضيحية للعرض — ليست صورة حقيقية" : "Demo illustration — not a real photo", 600, 72);
       g.fillStyle = "#fff"; g.font = "bold 40px 'IBM Plex Sans Arabic', sans-serif"; g.fillText(label, 600, 860);
       const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
-      await uploadBlob(blob, cat, party, label);
+      await uploadBlob(blob, cat, uids[n], label);
     }
   }
   // A realistic two-car junction accident. Party A is the demo driver's car in the Tammat app.
