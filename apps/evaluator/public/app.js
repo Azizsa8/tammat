@@ -64,6 +64,7 @@
     saved: ["محفوظ", "Saved"], savingNow: ["يحفظ…", "Saving…"], newCase: ["بلاغ جديد وصل", "New report received"], demo: ["تجريبي", "Demo"],
     received: ["استُلم البلاغ", "Report received"], signout: ["خروج", "Sign out"], photosShort: ["صور", "photos"], dmgShort: ["ضرر", "damage"],
     noPhoto: ["بدون صورة", "No photo"], unknown: ["غير محدد", "Not given"],
+    "najm:issued": ["أصدر نجم تقرير الحادث", "Najm issued the accident report"], "najm:opened": ["فتح السائق تقرير نجم في التطبيق", "The driver opened the Najm report in the app"], najmSrc: ["من نجم", "From Najm"],
     modeCases: ["الحالات", "Cases"], modeCatalog: ["دليل المركبات والقطع", "Vehicles and parts"],
     catTitle: ["دليل المركبات والقطع", "Vehicles and parts reference"], catSub: ["فك رقم الهيكل، موديلات كل ماركة، وقائمة القطع الموحّدة للتقييم.", "Decode a VIN, see each brand's models, and the standard parts list for evaluation."],
     vinTitle: ["فك رقم الهيكل (VIN)", "Decode a VIN"], vinPh: ["17 حرف ورقم، مثال JTDKN3DU5A0000000", "17 letters and digits, e.g. JTDKN3DU5A0000000"], decode: ["فك الرقم", "Decode"],
@@ -397,7 +398,7 @@
 
   /* photos */
   function shotCard(s) {
-    const label = SHOTS[s.id] ? L(SHOTS[s.id]) : esc(s.id);
+    const label = SHOTS[s.id] ? L(SHOTS[s.id]) : s.source === "najm" ? `${t("najmSrc")}${s.label ? " · " + esc(s.label) : ""}` : esc(s.id);
     let ph;
     if (s.photo) ph = `<img loading="lazy" src="${photoUrl(current.id, s.id, s.receivedSha256)}" alt="" data-zoom="${esc(s.id)}" />`;
     else if (s.status === "captured") ph = `<div class="loading"></div><span>${t("uploading")}</span>`;

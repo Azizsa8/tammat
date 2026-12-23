@@ -35,7 +35,11 @@ const unread = () => TM.db.notifications.filter((n) => n.unread).length;
 const vehName = (v) => `${pick(v.make)} ${pick(v.model)} ${v.year}`;
 
 /* ================= shell ================= */
-const TABS = [["home", ["الرئيسية", "Home"], "home"], ["cases", ["الحالات", "Cases"], "shield"], ["capture", ["التوثيق", "Capture"], "camera"], ["settings", ["الإعدادات", "Settings"], "gear"]];
+// Product owner, 2026-12-23: drivers don't report accidents. The Najm officer at the scene files the
+// report; each party's app is notified and shows it (see "Najm-issued accidents" below). The driver's
+// own report flow stays in the code behind this switch.
+const SELF_REPORT = false;
+const TABS = [["home", ["الرئيسية", "Home"], "home"], ["cases", ["الحالات", "Cases"], "shield"], ...(SELF_REPORT ? [["capture", ["التوثيق", "Capture"], "camera"]] : []), ["settings", ["الإعدادات", "Settings"], "gear"]];
 function tabsHTML() {
   return TABS.map(([k, l, i]) => `<button class="tab press ${V.tab === k ? "on" : ""}" data-a="tab" data-v="${k}" aria-current="${V.tab === k ? "page" : "false"}">${icon(i, "i24", V.tab === k ? 2.2 : 1.8)}<span>${pick(l)}</span>${k === "cases" && myCases().some(TM.needsDriver) ? '<em class="nd"></em>' : ""}</button>`).join("");
 }
@@ -46,7 +50,7 @@ function render(keepScroll = false) {
   const views = { home, cases, capture: coverage, settings };
   $("#app").innerHTML = `<nav class="rail" aria-label="${L("التنقل", "Navigation")}"><div class="logo">${L("تمت", "Tammat")}</div>${tabsHTML()}</nav>
    <div class="main"><main class="screen" id="scr"><div class="wrap ${keepScroll ? "" : "stagger"}">${views[V.tab]()}</div></main>
-   ${V.tab === "home" ? `<div class="sticky-cta"><button class="btn press" data-a="report">${icon("camera")}${L("الإبلاغ عن حادث", "Report an accident")}</button></div>` : ""}
+   ${V.tab === "home" && SELF_REPORT ? `<div class="sticky-cta"><button class="btn press" data-a="report">${icon("camera")}${L("الإبلاغ عن حادث", "Report an accident")}</button></div>` : ""}
    <nav class="tabbar" aria-label="${L("التنقل", "Navigation")}">${tabsHTML()}</nav></div>`;
   if (keepScroll) $("#scr").scrollTop = top;
   bindTilt();
@@ -62,7 +66,8 @@ function home() {
     <button class="t press" data-a="vehicles"><h1 class="h-title">${esc(pick(v.model))} ${v.year}</h1><span class="cap row gap6 center">${TM.plateLatin(v.letters, v.digits)} ${icon("chevD", "i16")}</span></button>
     <button class="cbtn flat press" data-a="notifs" aria-label="${L("الإشعارات", "Notifications")}">${icon("bell")}${n ? '<span class="badge"></span>' : ""}</button></header>
   <div class="home">
-    ${draftStarted() ? `<button class="card tap span row gap12 resume" data-a="resume" style="text-align:start"><span class="ic i24" style="color:var(--warning)">${icon("clock", "i24")}</span><span class="col grow"><b>${L("لديك بلاغ لم يكتمل", "You have an unfinished report")}</b><span class="cap">${L(`بدأ ${TM.ago(D.startedAt)} · ${countCaptured()} صور محفوظة`, `Started ${TM.ago(D.startedAt)} · ${countCaptured()} photos saved`)}</span></span>${icon(TM.fwd(), "i20")}</button>` : ""}
+    ${najmFresh()}
+    ${SELF_REPORT && draftStarted() ? `<button class="card tap span row gap12 resume" data-a="resume" style="text-align:start"><span class="ic i24" style="color:var(--warning)">${icon("clock", "i24")}</span><span class="col grow"><b>${L("لديك بلاغ لم يكتمل", "You have an unfinished report")}</b><span class="cap">${L(`بدأ ${TM.ago(D.startedAt)} · ${countCaptured()} صور محفوظة`, `Started ${TM.ago(D.startedAt)} · ${countCaptured()} photos saved`)}</span></span>${icon(TM.fwd(), "i20")}</button>` : ""}
     <section class="hero span"><div class="tilt" id="tilt"><div class="idle stage">${TM.carSide(v.color)}</div></div><p class="cap" style="text-align:center">${L("اسحب لتدوير السيارة", "Drag to rotate the car")}</p></section>
     ${needs ? needsCard(act) : ""}
     ${quotePeek()}
@@ -72,7 +77,8 @@ function home() {
         <div>${TM.stateTag(act.state)}</div><p class="cap">${L("آخر تحديث", "Updated")} ${TM.ago(act.updatedAt)}</p>
         <div class="steps">${Array.from({ length: 9 }, (_, i) => { const s = TM.STATES[act.state].step; return `<b class="${i < s - 1 ? "on" : i === s - 1 ? "half" : ""}"></b>`; }).join("")}</div>
         <div class="row between" style="align-items:flex-end"><div class="num"><span style="font-size:46px;font-weight:300;line-height:1">${TM.STATES[act.state].step}</span><span style="font-size:20px;color:var(--ink3);font-weight:300"> /9</span></div><span class="cap mono">${act.ref}</span></div></button>`
-      : `<div class="card col gap12"><h2 class="h-head">${L("لا توجد حالة نشطة", "No active case")}</h2><p class="small">${L("عند وقوع حادث، ابدأ البلاغ من الزر بالأسفل. كل خطوة محفوظة على جوالك.", "If an accident happens, start a report from the button below. Every step is saved on your phone.")}</p></div>`}
+      : SELF_REPORT ? `<div class="card col gap12"><h2 class="h-head">${L("لا توجد حالة نشطة", "No active case")}</h2><p class="small">${L("عند وقوع حادث، ابدأ البلاغ من الزر بالأسفل. كل خطوة محفوظة على جوالك.", "If an accident happens, start a report from the button below. Every step is saved on your phone.")}</p></div>`
+      : `<button class="card tap col gap12" data-a="howItWorks" style="text-align:start"><h2 class="h-head">${L("لا توجد حالة نشطة", "No active case")}</h2><p class="small">${L("عند وقوع حادث اتصل بنجم. بعد ما يسجّل ضابط نجم الحادث، يوصلك إشعار هنا وتلقى كل التفاصيل والصور جاهزة.", "If you have an accident, call Najm. Once the Najm officer records it, you get a notification here with every detail and photo ready.")}</p><span class="cap row gap6">${L("كيف يعمل؟", "How does it work?")} ${icon(TM.fwd(), "i16")}</span></button>`}
       <div class="card col between"><div class="col gap8"><h2 class="h-head">${L("التأمين", "Insurance")}</h2><div><span class="tag ok"><span class="dot"></span>${L("سارية", "Valid")}</span></div><p class="cap">${esc(TM.insurerName(me().insurer))} · ${pick(me().policyType)}</p></div>
         <div class="row between" style="margin-top:18px"><span class="cap num">${L("حتى", "Until")} ${me().validUntil}</span><span class="ic" style="width:28px;height:28px;border-radius:50%;background:var(--success-soft);color:var(--success);padding:6px">${icon("check", "", 2.6)}</span></div></div>
     </div>
@@ -221,7 +227,7 @@ function addVehicleSheet() {
       <div class="field"><label for="vYear">${L("سنة الصنع", "Year")}</label><input id="vYear" class="input num" inputmode="numeric" maxlength="4" value="${esc(f.year)}"></div>
       <div class="field"><span class="flabel">${L("اللون", "Colour")}</span><div class="chips">${TM.COLORS.map(([k, ar, en, hex]) => `<button class="chip press ${f.color === k ? "on" : ""}" data-col="${k}"><i style="width:14px;height:14px;border-radius:50%;background:${hex};border:1px solid var(--line)"></i>${L(ar, en)}</button>`).join("")}</div></div>
       ${plateInput(f.letters, f.digits, "v")}
-      <div class="field"><label for="vVin">${L("رقم الهيكل (اختياري)", "VIN (optional)")}</label><input id="vVin" class="input mono" dir="ltr" maxlength="17" value="${esc(f.vin)}" placeholder="4T1..."></div>
+      <div class="field"><label for="vVin">${L("رقم الهيكل (من الاستمارة) — يلزم لتصلك تقارير نجم", "VIN (from the registration) — needed to receive Najm reports")}</label><input id="vVin" class="input mono" dir="ltr" maxlength="17" value="${esc(f.vin)}" placeholder="4T1..."></div>
       <p class="hint" id="vHint">${L("أدخل الشركة والطراز و3 حروف وأرقام اللوحة.", "Enter make, model, 3 letters and the plate digits.")}</p>
       <button class="btn press" id="vSave">${L("حفظ المركبة", "Save vehicle")}</button>
     </div>`;
@@ -676,6 +682,7 @@ function caseView() {
       <div class="steps">${Array.from({ length: 9 }, (_, i) => `<b class="${i < s.step ? "on" : ""}"></b>`).join("")}</div>
       <p class="small">${pick(TM.nextStepText(c))}</p>
     </div>
+    ${najmPanel(c)}
     ${towPanel(c)}
     ${claimPanel(c)}
     ${casePanel(c)}
@@ -729,7 +736,7 @@ function caseEvidence(c) {
   return `<div class="col gap16">
     <div class="card col gap12"><div class="row between"><b>${L("جذر بيان الأدلة", "Evidence manifest root")}</b>${TM.truthTag("verified")}</div><span class="mono small ink" dir="ltr" style="word-break:break-all">${c.manifestRoot || "…"}</span>
       <div class="row between wrap-row gap8"><span class="cap">${L(`${ev.length} عناصر أدلة محفوظة`, `${ev.length} evidence items stored`)}</span><button class="btn ghost sm press" data-a="verify" data-v="${c.id}" id="verifyBtn">${icon("shieldCheck", "i18")}${L("تحقق من السلامة", "Verify integrity")}</button></div><div id="verifyOut"></div></div>
-    ${photos.length ? `<div class="thumbs">${photos.map((e) => `<div class="th" data-ev="${e.id}">${e.thumb ? `<img src="${BLOBS[e.id] || e.thumb}" alt="${esc(TM.shotName(e.shot))}">` : `<div style="width:70%">${TM.carSide(TM.vehicle(c).color)}</div>`}${e.damage ? '<span class="dmg"></span>' : ""}<span class="lbl">${esc(TM.shotName(e.shot))}</span></div>`).join("")}</div>` : ""}
+    ${photos.length ? `<div class="thumbs">${photos.map((e) => { const lbl = e.label ? pick(e.label) : TM.shotName(e.shot); return `<div class="th" ${e.najmPhoto ? `data-a="najmPhoto" data-v="${e.id}"` : `data-ev="${e.id}"`}>${e.thumb ? `<img src="${BLOBS[e.id] || e.thumb}" alt="${esc(lbl)}">` : `<div style="width:70%">${TM.carSide(TM.vehicle(c).color)}</div>`}${e.damage ? '<span class="dmg"></span>' : ""}<span class="lbl">${esc(lbl)}</span></div>`; }).join("")}</div>` : ""}
     ${other.length ? `<div class="card flush list">${other.map((e) => `<div class="li">${icon(e.kind === "statement" ? "edit" : "doc")}<div class="col grow"><b>${esc(pick(e.label))}</b><span class="mono cap" dir="ltr">${e.sha.slice(0, 16)}…</span></div>${TM.truthTag(e.truth)}</div>`).join("")}</div>` : ""}
     ${(c.skipped || []).length ? `<div class="card flush list">${c.skipped.map(([p, r]) => `<div class="li"><span class="grow small">${esc(TM.shotName(p))}</span><span class="tag">${pick(TM.SKIP[r])}</span></div>`).join("")}</div>` : ""}
   </div>`;
@@ -907,7 +914,7 @@ document.addEventListener("input", (e) => {
 
 const A = {
   tab: (v) => { V.tab = v; render(); $("#scr").scrollTop = 0; },
-  report: () => startReport(), resume: () => { if (D.step === "camera") openCamera("report"); else openOv("report"); },
+  report: () => (SELF_REPORT ? startReport() : A.howItWorks()), resume: () => { if (D.step === "camera") openCamera("report"); else openOv("report"); },
   closeOv: () => { if (V.ov?.name === "report" && D?.step === "submitted") return A.doneSubmitted(); closeOv(); },
   menu: () => TM.sheet(`<h2 class="h-head" style="text-align:center;margin-bottom:6px">${L("القائمة", "Menu")}</h2>
     <button class="opt press" data-close data-a="vehicles">${icon("car")}${L("المركبات", "Vehicles")}</button><button class="opt press" data-close data-a="tab" data-v="cases">${icon("shield")}${L("الحالات", "Cases")}</button><button class="opt press" data-close data-a="notifs">${icon("bell")}${L("الإشعارات", "Notifications")}</button>
@@ -993,7 +1000,7 @@ const A = {
     out.innerHTML = `<div class="col gap8 fade-in" style="margin-top:4px"><div class="row gap8 ${ok ? "ok-c" : "bad-c"}" style="font-weight:600">${icon(ok ? "shieldCheck" : "alert", "i20", 2)}${ok ? L("تم التحقق: كل البصمات مطابقة.", "Verified: every file hash matches.") : L("اكتُشف عدم تطابق في ملف أو أكثر.", "Hash mismatch detected on one or more files.")}</div>${rows.join("")}</div>`;
   },
   docPreview: (v) => TM.sheet(`<h2 class="h-title">${esc(v)}</h2><div class="docprev"><div class="skel" style="height:14px;width:60%"></div><div class="skel" style="height:10px;width:90%"></div><div class="skel" style="height:10px;width:84%"></div><div class="skel" style="height:10px;width:70%"></div><div class="row between" style="margin-top:auto"><span class="cap">${L("ختم رسمي", "Official stamp")}</span>${TM.truthTag("official")}</div></div><p class="cap" style="text-align:center">${L("معاينة — بصمة المستند مسجلة في بيان الأدلة.", "Preview — the document hash is recorded in the evidence manifest.")}</p>`),
-  caseMore: () => { const c = TM.case(V.ov.id); TM.sheet(`<h2 class="h-head" style="text-align:center">${c.ref}</h2><button class="opt press" data-close data-a="copyCaseRef" data-v="${c.ref}">${icon("copy")}${L("نسخ رقم المرجع", "Copy reference")}</button>${TM.canAct(c.state, "withdraw", "driver") ? `<button class="opt press" data-close data-a="withdraw" data-v="${c.id}" style="color:var(--danger)">${icon("x")}${L("سحب البلاغ", "Withdraw report")}</button>` : ""}`); },
+  caseMore: () => { const c = TM.case(V.ov.id); TM.sheet(`<h2 class="h-head" style="text-align:center">${c.ref}</h2><button class="opt press" data-close data-a="copyCaseRef" data-v="${c.ref}">${icon("copy")}${L("نسخ رقم المرجع", "Copy reference")}</button>${c.source !== "najm" && TM.canAct(c.state, "withdraw", "driver") ? `<button class="opt press" data-close data-a="withdraw" data-v="${c.id}" style="color:var(--danger)">${icon("x")}${L("سحب البلاغ", "Withdraw report")}</button>` : ""}`); },
   copyCaseRef: async (v) => { try { await navigator.clipboard.writeText(v); } catch (e) {} TM.toast(L("نُسخ رقم المرجع", "Reference copied"), "copy"); },
   withdraw: (v) => { TM.act(v, "withdraw", "driver"); TM.toast(L("سُحب البلاغ", "Report withdrawn")); },
 };
@@ -1232,7 +1239,118 @@ const TOWA = {
         try { takeClaim(id, await centreCall(id, "tow", { cancel: true })); TM.toast(L("ألغيت الطلب", "Request cancelled")); } catch { TM.toast(L("ما قدرنا نلغي الطلب، السيارة محمّلة", "Couldn't cancel: the car is already loaded"), "alert"); }
         close(); renderOv(true); }; }),
 };
-Object.assign(A, WSA, QA, TOWA);
+/* ================= Najm-issued accidents ================= */
+// The Najm officer at the scene records the accident and issues it (server: apps/evaluator/najm.js).
+// This phone asks, for each car it holds, whether Najm issued anything for that plate (plus the VIN
+// tail, when Najm recorded the VIN). A new one is opened at once: the phone's device key is linked to
+// the party's case, and from then on the case works like any other: claims desk, tow, evaluation centre.
+const DEV_KEY = (() => { let k = localStorage.getItem("tm.dev.key"); if (!/^[a-f0-9]{64}$/.test(k || "")) { k = hex(32); localStorage.setItem("tm.dev.key", k); } return k; })();
+const NAJM = (() => { try { return JSON.parse(localStorage.getItem("tm.najm") || "{}"); } catch { return {}; } })(); // accidentId -> local case id
+const saveNajm = () => localStorage.setItem("tm.najm", JSON.stringify(NAJM));
+const NJ_CAT = { scene: ["المشهد", "Scene"], vehicle: ["المركبة", "Vehicle"], damage: ["الضرر", "Damage"], plate: ["اللوحة", "Plate"], document: ["مستند", "Document"], other: ["صورة", "Photo"] };
+const NJ_LETTER = (i) => L(["أ", "ب", "ج", "د", "هـ", "و"][i] || String(i + 1), String.fromCharCode(65 + i));
+TM.EVENT_LABEL.najmIssued = ["أصدر نجم تقرير الحادث", "Najm issued the accident report"];
+TM.ROLES.najm = ["نجم", "Najm"];
+const carsForNajm = () => TM.db.vehicles.map((v) => ({ id: v.id, plate: { letters: v.letters, digits: v.digits }, vin: v.vin || "" }));
+async function najmPost(path, body) {
+  const r = await fetch(`${CENTRE}/api/najm/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceKey: DEV_KEY, ...body }) });
+  if (!r.ok) throw Object.assign(new Error("http " + r.status), { status: r.status });
+  return r.json();
+}
+// Downloads one Najm photo with this phone's key (the server never serves it without one).
+async function najmBlob(c, photoId) {
+  const who = centreOf(c.id); if (!who) throw new Error("not linked");
+  const r = await fetch(`${CENTRE}/api/cases/${encodeURIComponent(who.id)}/najm/photos/${photoId}`, { headers: { "X-Upload-Token": who.token } });
+  if (!r.ok) throw new Error("http " + r.status); return r.blob();
+}
+// The Najm report becomes a case on this phone, with the same shape as the cases the app already shows.
+async function takeNajm(hit, car, res) {
+  const rep = res.report, me1 = rep.parties.find((p) => p.you), other = rep.parties.find((p) => !p.you);
+  const id = "case-nj" + hex(4), at = rep.issuedAt || TM.nowISO();
+  localStorage.setItem("tm.centre." + id, JSON.stringify({ id: res.caseId, token: DEV_KEY }));
+  const caseObj = {
+    id, ref: res.reference, driverId: me().id, vehicleId: car.id, state: "submitted", createdAt: at, updatedAt: at, priority: "normal", source: "najm", najm: rep,
+    title: { ar: `حادث — ${rep.where?.address || "موقع غير محدد"}`, en: `Accident — ${rep.where?.address || "unspecified location"}` }, location: { ar: rep.where?.address || "", en: rep.where?.address || "" },
+    details: { when: rep.when, road: rep.roadType, lat: rep.where?.lat ?? null, lng: rep.where?.lng ?? null, statement: rep.narrative, najm: rep.najmRef, passengers: 1,
+      other: other ? { involved: true, letters: other.plate.letters, digits: other.plate.digits, make: other.vehicle.make, model: other.vehicle.model, color: other.vehicle.color, insurer: other.insurer, name: other.driverName, nidMasked: other.nationalId, hitAndRun: false } : { involved: false } },
+  };
+  const ev = rep.photos.map((p) => ({ id: `evd-${id}-${p.id}`, caseId: id, kind: "photo", najmPhoto: p.id, label: [`${NJ_CAT[p.cat]?.[0] || "صورة"}${p.label ? " · " + p.label : ""}`, `${NJ_CAT[p.cat]?.[1] || "Photo"}${p.label ? " · " + p.label : ""}`],
+    sha: p.sha256, tsha: p.sha256, bytes: 0, at: p.at || at, truth: "official", damage: me1 && p.party === me1.idx, thumb: null }));
+  ev.push({ id: `evd-${id}-report`, caseId: id, kind: "document", label: ["تقرير نجم للحادث", "Najm accident report"], sha: await TM.sha256(JSON.stringify(rep)), tsha: "", bytes: 0, at, truth: "official" });
+  caseObj.manifestRoot = await TM.manifestRoot(id, ev);
+  TM.db.cases.push(caseObj); TM.db.evidence.push(...ev);
+  TM.db.events.push({ id: TM.uid("ev"), caseId: id, ev: "najmIssued", role: "najm", at, truth: "official", actor: rep.officer?.name || null, note: rep.najmRef });
+  NAJM[hit.accidentId] = id; saveNajm();
+  const title = ["وصلك تقرير نجم عن حادثك", "Najm's report on your accident is here"];
+  const body = [`${rep.najmRef} · ${rep.where?.address || ""} · نسبتك ${me1?.liabilityPct ?? "—"}%`, `${rep.najmRef} · ${rep.where?.address || ""} · your share ${me1?.liabilityPct ?? "—"}%`];
+  TM.notify(id, title, body); TM.save();
+  TM.toast(pick(title), "bell"); TM.vib(40);
+  try { if ("Notification" in window && Notification.permission === "granted") new Notification(pick(title), { body: pick(body), tag: hit.accidentId }); } catch {}
+  // Thumbnails after the case is in place, so a slow network never holds up the notification.
+  for (const e of ev.filter((x) => x.najmPhoto)) { try { e.thumb = await TM.thumb(await najmBlob(caseObj, e.najmPhoto), 360); TM.save(); } catch {} }
+  return caseObj;
+}
+let najmPolling = false;
+async function pollNajm() {
+  if (najmPolling || document.hidden) return; najmPolling = true;
+  let fresh = false;
+  try {
+    const cars = carsForNajm(); if (!cars.length) return;
+    const { accidents } = await najmPost("inbox", { vehicles: cars.map(({ plate, vin }) => ({ plate, vin })) });
+    for (const hit of accidents) {
+      if (NAJM[hit.accidentId] && TM.case(NAJM[hit.accidentId])) continue;
+      const car = cars.find((c) => TM.plateLatin(c.plate.letters, c.plate.digits) === TM.plateLatin(hit.plate.letters, hit.plate.digits)) || cars[0];
+      try { await takeNajm(hit, car, await najmPost("open", { accidentId: hit.accidentId, plate: car.plate, vin: car.vin })); fresh = true; } catch {}
+    }
+  } catch {} finally { najmPolling = false; }
+  if (fresh && !document.querySelector(".sheet-bg") && !["camera", "report"].includes(V.ov?.name)) { if (V.ov) renderOv(true); else render(true); pollClaims(); }
+}
+// Home: a Najm report this phone hasn't opened yet.
+function najmFresh() {
+  const c = myCases().find((x) => x.source === "najm" && TM.db.notifications.some((n) => n.caseId === x.id && n.unread)); if (!c) return "";
+  const me1 = c.najm?.parties?.find((p) => p.you);
+  return `<button class="card tap span row gap16 needs" data-a="openNajm" data-v="${c.id}" style="text-align:start"><span class="nicon">${icon("flag", "i22")}</span>
+    <span class="col grow gap4"><span class="cap" style="color:var(--danger)">${L("جديد من نجم", "New from Najm")} · <span class="mono">${esc(c.najm?.najmRef || "")}</span></span><b class="h-head">${L("وصلك تقرير الحادث كاملاً", "Your full accident report is here")}</b>
+    <span class="small">${esc(pick(c.location))} · ${L("نسبة مسؤوليتك", "Your liability")} <b class="num">${me1?.liabilityPct ?? "—"}%</b></span></span>${icon(TM.fwd(), "i20")}</button>`;
+}
+// Case: the Najm report as Najm issued it. Tammat shows the liability decision; it never computes it.
+function najmPanel(c) {
+  const r = c.najm; if (!r) return "";
+  const photos = TM.caseEvidence(c.id).filter((e) => e.najmPhoto);
+  const inj = { none: ["لا يوجد", "None"], minor: ["بسيطة", "Minor"], serious: ["بليغة", "Serious"] };
+  const party = (p) => `<div class="well col gap8" style="${p.you ? "border:1.5px solid var(--ink)" : ""}">
+      <div class="row between"><b>${L("الطرف", "Party")} ${NJ_LETTER(p.idx)}${p.you ? ` · ${L("أنت", "You")}` : ""}</b><span class="num" style="font-size:20px;font-weight:600">${p.liabilityPct ?? "—"}%</span></div>
+      <div class="bar"><i style="width:${p.liabilityPct || 0}%"></i></div>
+      <div class="row gap8 wrap-row">${TM.plateBadge(p.plate.letters, p.plate.digits)}<span class="small">${esc([p.vehicle.make, p.vehicle.model, p.vehicle.year].filter(Boolean).join(" "))} · ${esc(TM.colorName(p.vehicle.color))}</span></div>
+      <span class="cap">${esc(p.driverName)} · ${esc(TM.insurerName(p.insurer) || p.insurer || "—")}${p.you && p.policyNo ? ` · <span class="mono">${esc(p.policyNo)}</span>` : ""}${!p.you && p.nationalId ? ` · <span class="mono" dir="ltr">${esc(p.nationalId)}</span>` : ""}</span>
+      ${p.damage ? `<span class="small">${L("الضرر", "Damage")}: ${esc(p.damage)}</span>` : ""}<span class="cap">${L("الإصابات", "Injuries")}: ${pick(inj[p.injuries] || inj.none)}</span></div>`;
+  return `<div class="card col gap16">
+    <div class="row between"><div class="col"><span class="cap">${L("تقرير نجم", "Najm report")} · <span class="mono">${esc(r.najmRef)}</span></span><h2 class="h-head">${L("سجّل ضابط نجم الحادث", "A Najm officer recorded the accident")}</h2></div>${TM.truthTag("official")}</div>
+    <div class="col gap4"><span class="small">${esc(r.officer?.name || "")}${r.officer?.badge ? ` · <span class="mono">${esc(r.officer.badge)}</span>` : ""} · ${TM.dt(r.issuedAt)}</span><span class="small">${icon("pin", "i16")} ${esc(r.where?.address || "")}${r.where?.city ? "، " + esc(r.where.city) : ""}</span></div>
+    ${r.narrative ? `<div class="bub" style="max-width:100%"><b class="cap">${L("وصف الضابط", "Officer's description")}</b><br>${esc(r.narrative)}</div>` : ""}
+    <div class="col gap8"><b>${L("قرار المسؤولية من نجم", "Najm's liability decision")}</b>${r.parties.map(party).join("")}</div>
+    ${photos.length ? `<div class="col gap8"><b>${L(`صور الحادث (${photos.length})`, `Accident photos (${photos.length})`)}</b><div class="thumbs">${photos.map((e) => `<div class="th" data-a="najmPhoto" data-v="${e.id}">${e.thumb ? `<img src="${e.thumb}" alt="">` : `<div style="width:70%">${TM.carSide(TM.vehicle(c).color)}</div>`}${e.damage ? '<span class="dmg"></span>' : ""}<span class="lbl">${esc(pick(e.label))}</span></div>`).join("")}</div></div>` : ""}
+    <p class="cap">${L("نجم يصدر قرار المسؤولية. تمّت تعرضه كما صدر ولا تحسبه. للاعتراض تواصل مع نجم.", "Najm issues the liability decision. Tammat shows it as issued and never computes it. To object, contact Najm.")}</p>
+  </div>`;
+}
+const NAJMA = {
+  howItWorks: () => TM.sheet(`<h2 class="h-title" style="margin-bottom:12px">${L("كيف يعمل تمّت بعد الحادث", "How Tammat works after an accident")}</h2><div class="col gap12">
+    ${[["phone", ["اتصل بنجم", "Call Najm"], ["يحضر ضابط نجم للموقع ويسجّل الحادث والصور ونسب المسؤولية.", "A Najm officer comes to the scene and records the accident, photos and liability."]],
+       ["bell", ["يوصلك إشعار", "You get a notification"], ["يربط تمّت التقرير بسيارتك حسب اللوحة، ويوصلك إشعار فوراً.", "Tammat links the report to your car by its plate and notifies you at once."]],
+       ["shield", ["تابع مطالبتك", "Follow your claim"], ["تشوف التفاصيل والصور، وتطلب سطحة، وتوافق على عرض شركة التأمين من هنا.", "See the details and photos, ask for a tow, and approve your insurer's quote from here."]]]
+      .map(([i, t1, b]) => `<div class="well row gap12" style="align-items:flex-start">${icon(i, "i24")}<div class="col gap4"><b>${pick(t1)}</b><span class="small ink">${pick(b)}</span></div></div>`).join("")}</div>
+    <a class="btn press" href="tel:920000560" style="margin-top:16px">${icon("phone")}${L("اتصل بنجم 920000560", "Call Najm 920000560")}</a>
+    ${"Notification" in window && Notification.permission === "default" ? `<button class="btn ghost press" data-a="najmNotify" data-close style="margin-top:8px">${icon("bell")}${L("فعّل إشعارات الجوال", "Turn on phone notifications")}</button>` : ""}`),
+  najmNotify: () => { try { Notification.requestPermission(); } catch {} },
+  openNajm: (id) => { const n = TM.db.notifications.find((x) => x.caseId === id && x.unread); if (n) { n.unread = false; TM.save(); } V.caseTab = "timeline"; openOv("case", { id }); },
+  najmPhoto: async (evId) => {
+    const e = TM.db.evidence.find((x) => x.id === evId), c = e && TM.case(e.caseId); if (!c) return;
+    TM.sheet(`<h2 class="h-title" style="margin-bottom:10px">${esc(pick(e.label))}</h2><div id="njImg" style="min-height:200px;display:grid;place-items:center">${e.thumb ? `<img src="${e.thumb}" style="width:100%;border-radius:12px;filter:blur(2px)">` : '<span class="spin"></span>'}</div>
+      <div class="row between" style="margin-top:10px"><span class="cap">${L("مصدرها نجم", "Source: Najm")}</span><span class="mono cap" dir="ltr">${esc(TM.fp(e.sha))}</span></div>`);
+    try { const url = URL.createObjectURL(await najmBlob(c, e.najmPhoto)); const box = document.getElementById("njImg"); if (box) box.innerHTML = `<img src="${url}" alt="" style="width:100%;border-radius:12px">`; } catch {}
+  },
+};
+Object.assign(A, WSA, QA, TOWA, NAJMA);
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (!f) return; if (el.tagName === "A" && !el.getAttribute("href")) e.preventDefault(); f(el.dataset.v, el, e);
@@ -1269,12 +1387,14 @@ TM.on((src) => {
 });
 
 /* ================= boot ================= */
-const hide = TM.splash(TM.L("بلاغ الحادث في دقائق", "Accident reports in minutes"));
+const hide = TM.splash(SELF_REPORT ? TM.L("بلاغ الحادث في دقائق", "Accident reports in minutes") : TM.L("تقرير حادثك يوصلك جاهز من نجم", "Your accident report arrives ready from Najm"));
 TM.pwa();
 TM.loadWorkshops().then(() => { if (!V.ov) render(true); });
 TM.ready.then(() => { V._lastStates = Object.fromEntries(myCases().map((c) => [c.id, c.state])); render(); setTimeout(() => hide?.(), 1300); });
 setInterval(() => { if (!V.ov && !document.hidden) render(true); }, 60000);
 TM.ready.then(pollClaims);
+// Najm reports: on start, every 10 s, and whenever the app comes back to the front.
+TM.ready.then(pollNajm); setInterval(pollNajm, 10000); document.addEventListener("visibilitychange", pollNajm);
 // Every 5 s, or every 2 s while a tow truck is on the way, so the truck moves smoothly.
 let lastPoll = 0; setInterval(() => { const live = myCases().some((c) => towLive(towOf(c)) && towOf(c).status !== "requested"); if (live || Date.now() - lastPoll > 4900) { lastPoll = Date.now(); pollClaims(); } }, 2000); document.addEventListener("visibilitychange", pollClaims); // keep relative times fresh
 })();

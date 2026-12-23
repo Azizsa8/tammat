@@ -28,6 +28,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { assist } from "./assist.js";
 import { vehicles } from "./vehicles.js";
+import { najm } from "./najm.js";
 
 const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return "\u0000"; } }; // a bad %-sequence fails validation downstream
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +40,8 @@ const INSURER_CODE = process.env.INSURER_CODE || "";
 const INSURER_PUBLIC = path.join(ROOT, "insurer");
 const TOW_CODE = process.env.TOW_CODE || "";
 const TOW_PUBLIC = path.join(ROOT, "tow");
+const NAJM_CODE = process.env.NAJM_CODE || "";
+const NAJM_PUBLIC = path.join(ROOT, "najm");
 // Where a towed car goes when no workshop has been chosen yet: the evaluation centre (Riyadh).
 const CENTRE_SITE = { kind: "centre", name: "مركز تمّت للتقييم", nameEn: "Tammat evaluation centre", lat: 24.7743, lng: 46.7386 };
 // The tow job, step by step. "cancelled" can follow any step before loading.
@@ -103,7 +106,7 @@ const sameHex = (a, b) => typeof a === "string" && typeof b === "string" && a.le
 // Evaluator sessions: random, server-side, 12 h, ended on sign-out. Stored as hashes.
 const SESSION_MS = 12 * 3600 * 1000;
 const sessions = new Map(); // sha256(token) -> { exp, role }
-const COOKIE = { evaluator: "tm_eval", insurer: "tm_ins", tow: "tm_tow" };
+const COOKIE = { evaluator: "tm_eval", insurer: "tm_ins", tow: "tm_tow", najm: "tm_najm" };
 function sessionToken(req, role) { return new RegExp(`(?:^|;\\s*)${COOKIE[role]}=([a-f0-9]{64})`).exec(req.headers.cookie || "")?.[1] || null; }
 function authed(req, role = "evaluator") {
   const tok = sessionToken(req, role);
@@ -114,7 +117,7 @@ function authed(req, role = "evaluator") {
 }
 // The operator id of a tow session: a job belongs to the session that accepted it.
 const towOp = (req) => { const tok = sessionToken(req, "tow"); return tok ? sessions.get(sha256(tok))?.op || null : null; };
-const staff = (req) => (authed(req, "evaluator") ? "evaluator" : authed(req, "insurer") ? "insurer" : authed(req, "tow") ? "tow" : null);
+const staff = (req) => (authed(req, "evaluator") ? "evaluator" : authed(req, "insurer") ? "insurer" : authed(req, "tow") ? "tow" : authed(req, "najm") ? "najm" : null);
 setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v.exp < n) sessions.delete(k); for (const r of clients) liveStream(r); }, 600_000);
 
 // Sign-in attempts: 10 per address and 60 overall per 15 minutes. The port is bound to
@@ -137,7 +140,10 @@ setInterval(() => { const n = Date.now(); for (const [k, v] of attempts) if (!v.
 // the first report, the server keeps its hash, and every later write must present it.
 function uploadOk(req, c) {
   const tok = req.headers["x-upload-token"];
-  return typeof tok === "string" && tok.length >= 32 && sameHex(sha256(tok), c.uploadTokenHash || "");
+  if (typeof tok !== "string" || tok.length < 32) return false;
+  const h = sha256(tok);
+  // A Najm-issued case has no reporting phone; the drivers' phones that opened it hold device keys instead.
+  return sameHex(h, c.uploadTokenHash || "") || (c.deviceTokenHashes || []).some((d) => sameHex(h, d));
 }
 function send(res, code, body, headers = {}) {
   const isBuf = Buffer.isBuffer(body);
@@ -325,8 +331,8 @@ async function api(req, res, parts) {
   if (resource === "session" && m === "POST") {
     if (tooMany(req)) return send(res, 429, { error: "too many attempts, wait 15 minutes" });
     const { code, role: wanted, opKey } = await readJson(req);
-    const role = ["insurer", "tow"].includes(wanted) ? wanted : "evaluator";
-    const want = { insurer: INSURER_CODE, tow: TOW_CODE, evaluator: EVAL_CODE }[role];
+    const role = ["insurer", "tow", "najm"].includes(wanted) ? wanted : "evaluator";
+    const want = { insurer: INSURER_CODE, tow: TOW_CODE, najm: NAJM_CODE, evaluator: EVAL_CODE }[role];
     const ok = want && typeof code === "string" && code.length === want.length &&
       crypto.timingSafeEqual(Buffer.from(code), Buffer.from(want));
     if (!ok) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
@@ -336,17 +342,19 @@ async function api(req, res, parts) {
   }
   if (resource === "session" && m === "DELETE") {
     const asked = new URL(req.url, "http://x").searchParams.get("role");
-    const role = ["insurer", "tow"].includes(asked) ? asked : "evaluator";
+    const role = ["insurer", "tow", "najm"].includes(asked) ? asked : "evaluator";
     const tok = sessionToken(req, role); if (tok) sessions.delete(sha256(tok));
     for (const r of clients) liveStream(r); // a signed-out session's streams close now
     return send(res, 200, { ok: true }, { "Set-Cookie": `${COOKIE[role]}=; Path=/; Max-Age=0` });
   }
-  if (resource === "session" && m === "GET") return send(res, 200, { evaluator: authed(req, "evaluator"), insurer: authed(req, "insurer"), tow: authed(req, "tow") });
+  if (resource === "session" && m === "GET") return send(res, 200, { evaluator: authed(req, "evaluator"), insurer: authed(req, "insurer"), tow: authed(req, "tow"), najm: authed(req, "najm") });
 
   // Camera assistant (vision + voice) for the driver apps: open like the report upload, rate-limited in assist.js.
   if (resource === "assist") return assist(req, res, id, { send, readBody });
 
-  if (!["cases", "stream", "claims", "tow", "vehicles"].includes(resource)) return send(res, 404, { error: "not found" });
+  // Drivers find and open the accident Najm issued for their car (open, rate-limited in najm.js).
+  if (resource === "najm") return N.route(req, res, parts, null);
+  if (!["cases", "stream", "claims", "tow", "vehicles", "accidents"].includes(resource)) return send(res, 404, { error: "not found" });
   if (id && !ID_RE.test(id)) return send(res, 400, { error: "bad id" });
 
   // Driver side: open, size-capped, idempotent.
@@ -397,10 +405,11 @@ async function api(req, res, parts) {
   }
 
   // Driver: read the claim and answer a quotation, with the case's upload secret.
-  if (resource === "cases" && ["driver", "decision", "driver-messages", "tow"].includes(sub)) {
+  if (resource === "cases" && ["driver", "decision", "driver-messages", "tow", "najm"].includes(sub)) {
     const cur0 = cache.get(id);
     if (!cur0) return send(res, 404, { error: "unknown case" });
     if (!uploadOk(req, cur0)) return send(res, 403, { error: "not your case" });
+    if (sub === "najm" && m === "GET") return N.caseReport(req, res, cur0, shot === "photos" ? parts[6] : null);
     if (sub === "driver" && m === "GET") return send(res, 200, driverView(cur0));
     if (sub === "tow" && m === "POST") {
       const b = await readJson(req);
@@ -461,6 +470,9 @@ async function api(req, res, parts) {
   if (!role) return send(res, 401, { error: "sign in" });
 
   // Vehicle data (NHTSA vPIC): evaluators and the claims desk.
+  // Najm officers work on accidents only; nobody else may open the officer routes.
+  if (resource === "accidents") return N.route(req, res, parts, role);
+  if (role === "najm") return send(res, 403, { error: "Najm officers see accidents only" });
   if (resource === "vehicles") return role === "tow" ? send(res, 403, { error: "not for tow operators" }) : vehicles(req, res, id, safeDecode(sub || ""), { send });
 
   if (resource === "stream") {
@@ -550,7 +562,9 @@ async function api(req, res, parts) {
           if (b.status === "settled" && cl.status !== "authorized") throw Object.assign(new Error("settle only after authorizing"), { code: 409 });
           cl.status = b.status; cur.timeline.push({ at: t, event: `claim:${b.status}`, by });
         }
-        if (b.liability) cl.liability = { najmRef: str(b.liability.najmRef, 40), ratio: [0, 25, 50, 75, 100].includes(b.liability.ratio) ? b.liability.ratio : null, note: str(b.liability.note, 500) };
+        // On a Najm-issued case the reference and the ratio are Najm's decision: the desk may only add a note.
+        if (b.liability && cur.source === "najm") cl.liability = { ...cl.liability, note: str(b.liability.note, 500) };
+        else if (b.liability) cl.liability = { najmRef: str(b.liability.najmRef, 40), ratio: [0, 25, 50, 75, 100].includes(b.liability.ratio) ? b.liability.ratio : null, note: str(b.liability.note, 500) };
         if (b.coverage) cl.coverage = { policy: str(b.coverage.policy, 60), type: str(b.coverage.type, 40), valid: !!b.coverage.valid, note: str(b.coverage.note, 500) };
         if (typeof b.assignee === "string") cl.assignee = str(b.assignee, 80);
         if (b.readMessages) cl.messages.forEach((mm) => { if (mm.from === "driver") mm.read = true; });
@@ -638,7 +652,7 @@ async function statics(req, res, pathname) {
   // The insurer portal: tammat-insurer.* (own hostname) or /insurer/ on this one.
   const host = String(req.headers.host || "");
   let base = PUBLIC;
-  const APPS = { insurer: INSURER_PUBLIC, tow: TOW_PUBLIC };
+  const APPS = { insurer: INSURER_PUBLIC, tow: TOW_PUBLIC, najm: NAJM_PUBLIC };
   const own = Object.keys(APPS).find((k) => host.startsWith(`tammat-${k}.`));
   const sub = pathname.split("/")[1];
   if (own) base = APPS[own];
@@ -669,11 +683,14 @@ function driverCors(req, res) {
   res.setHeader("Vary", "Origin");
 }
 
+const N = najm({ DATA, cache, save, withLock, broadcast, pushClaim, summary, send, readJson, readBody, str, sha256, nowIso, caseDir, MAX_PHOTO });
 await loadAll();
+await N.load();
+if (!NAJM_CODE) console.warn("NAJM_CODE is not set: the Najm officer screen cannot be opened.");
 http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://x");
-  const driverCall = req.method === "GET" ? /^\/api\/cases\/[^/]+\/driver$/.test(pathname) : ["POST", "PUT", "OPTIONS"].includes(req.method);
-  if ((pathname.startsWith("/api/cases") && driverCall) || pathname.startsWith("/api/assist/")) {
+  const driverCall = req.method === "GET" ? /^\/api\/cases\/[^/]+\/(driver|najm(\/photos\/[^/]+)?)$/.test(pathname) : ["POST", "PUT", "OPTIONS"].includes(req.method);
+  if ((pathname.startsWith("/api/cases") && driverCall) || pathname.startsWith("/api/assist/") || pathname.startsWith("/api/najm/")) {
     driverCors(req, res);
     if (req.method === "OPTIONS") {
       res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, PUT", "Access-Control-Allow-Headers": "Content-Type, X-Upload-Token", "Access-Control-Max-Age": "600" });
