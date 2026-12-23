@@ -32,26 +32,15 @@ export async function openStore(dir) {
   };
   // A lock shared across processes (the server and admin.mjs): an exclusively created file.
   // A lock older than 10 seconds is from a process that died and is removed.
-  // The lock file holds its owner's random token, and only that owner removes it. Taking over a
-  // stale lock renames it to a unique name first: rename is atomic, so only one process wins it.
+  // The lock file holds its owner's random token, and only that owner removes it. A lock is never
+  // taken over automatically: if one is left behind by a process that died, the change stops with
+  // a message naming the file to delete, instead of guessing that it is safe.
   const withFileLock = async (name, fn) => {
     const p = join(dir, `${name}.lock`), token = randomBytes(12).toString("hex");
     for (let i = 0; ; i++) {
       try { const h = await open(p, "wx"); await h.writeFile(token); await h.close(); break; } catch (e) {
         if (e.code !== "EEXIST") throw e;
-        try {
-          if (Date.now() - (await stat(p)).mtimeMs > 10_000) {
-            // Take over only the lock we looked at: if another process replaced it in the
-            // meantime, the moved file holds a different token and is put back untouched.
-            const seen = await readFile(p, "utf8");
-            const grave = `${p}.${token}.stale`;
-            await rename(p, grave);
-            if ((await readFile(grave, "utf8")) === seen) await unlink(grave).catch(() => {});
-            else { try { const h = await open(p, "wx"); await h.writeFile(await readFile(grave, "utf8")); await h.close(); } catch {} await unlink(grave).catch(() => {}); }
-            continue;
-          }
-        } catch {}
-        if (i > 250) throw new Error(`${name} is locked by another process`);
+        if (i > 250) throw Object.assign(new Error(`${p} is held by another process. If no admin command or Core server is changing organisations, delete that file and try again.`), { status: 503, code: "busy", next: "Try again in a moment." });
         await new Promise((r) => setTimeout(r, 20));
       }
     }
