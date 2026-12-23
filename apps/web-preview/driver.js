@@ -305,8 +305,60 @@ async function openCamera(mode = "report", caseId = null, focusShot = null) {
     CAM.sim = true; $(".cam video")?.remove(); const s = document.createElement("div"); s.className = "sim"; s.innerHTML = TM.carSide(selVehicle().color); $(".cam").prepend(s); CAM.q = { light: "ok", sharp: true, ok: true };
   }
   drawCam();
+  eyeStart();
 }
-function closeCamera() { clearInterval(CAM.timer); CAM.stream?.getTracks().forEach((t) => t.stop()); CAM.stream = null; CAM.q = null; }
+function closeCamera() { clearInterval(CAM.timer); eyeStop(); CAM.stream?.getTracks().forEach((t) => t.stop()); CAM.stream = null; CAM.q = null; }
+
+/* ---------- camera assistant: a vision model looks at the live frame and the guide speaks ---------- */
+// The server (tammat-evaluator, /api/assist) holds the NVIDIA and ElevenLabs keys. Without them it
+// answers 503 and the camera keeps its built-in sharpness and light checks only.
+const EYE = { on: TM.ls.get("tm.eye", "1") !== "0", status: null, busy: false, timer: null, first: null, said: "", audio: null, speaking: false, last: null };
+async function eyeAvailable() {
+  if (EYE.status) return EYE.status;
+  try { EYE.status = await (await fetch(`${CENTRE}/api/assist/status`)).json(); } catch { EYE.status = { vision: false, voice: false }; }
+  return EYE.status;
+}
+function eyeStart() {
+  eyeStop(); EYE.last = null;
+  if (CAM.sim) return;
+  EYE.first = setTimeout(eyeLook, 1200); EYE.timer = setInterval(eyeLook, 3800);
+}
+function eyeStop() { clearTimeout(EYE.first); clearInterval(EYE.timer); EYE.audio?.pause(); speechSynthesis?.cancel?.(); EYE.speaking = false; }
+function eyeFrame() {
+  const v = $(".cam video"); if (!v || !v.videoWidth) return null;
+  const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+  c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.6);
+}
+async function eyeLook() {
+  if (!EYE.on || EYE.busy || EYE.speaking || V.ov?.name !== "camera" || document.hidden) return;
+  const n = camNext(); if (!n) return;
+  if (!(await eyeAvailable()).vision) return;
+  const image = eyeFrame(); if (!image) return;
+  EYE.busy = true;
+  try {
+    const r = await fetch(`${CENTRE}/api/assist/look`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shot: CENTRE_SHOT[n] || n, shotName: TM.shotName(n), lang: TM.lang === "en" ? "en" : "ar", image }) });
+    if (!r.ok) return;
+    const a = await r.json();
+    if (camNext() !== n || V.ov?.name !== "camera") return;
+    EYE.last = { ...a, shot: n }; drawCam();
+    if (a.say && a.say !== EYE.said) { EYE.said = a.say; eyeSpeak(a.say); }
+  } catch {} finally { EYE.busy = false; }
+}
+async function eyeSpeak(text) {
+  EYE.speaking = true;
+  const done = () => { EYE.speaking = false; };
+  try {
+    if (EYE.status?.voice) {
+      const r = await fetch(`${CENTRE}/api/assist/say`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang: TM.lang === "en" ? "en" : "ar" }) });
+      if (r.ok) { EYE.audio = new Audio(URL.createObjectURL(await r.blob())); EYE.audio.onended = done; EYE.audio.onerror = done; await EYE.audio.play(); return; }
+    }
+    // No ElevenLabs on the server: the phone's own voice.
+    const u = new SpeechSynthesisUtterance(text); u.lang = TM.lang === "en" ? "en-US" : "ar-SA"; u.onend = done; u.onerror = done; speechSynthesis.speak(u);
+  } catch { done(); }
+}
 function sampleQuality() {
   const v = $(".cam video"); if (!v || !v.videoWidth) return;
   const x = $("#qc").getContext("2d", { willReadFrequently: true }); const w = v.videoWidth, h = v.videoHeight;
@@ -323,11 +375,14 @@ function drawCam() {
     : `<span class="pill" style="font-size:13px">${icon("flag", "i16")}${L("طلب المقيّم", "Requested by assessor")}</span>`;
   ui.innerHTML = `<div class="row between"><button class="glass press" data-a="camClose" aria-label="${L("إغلاق", "Close")}">${icon("x", "i18", 2)}</button>
      ${n ? `<span class="pill"><span class="num" style="opacity:.65;font-size:13px">${shotsDone + 1}/${CAM.plan.length}</span>${esc(TM.shotName(n))}${CAM.mode === "report" && TM.OPTIONAL.has(n) ? `<em class="opt">${L("اختيارية", "Optional")}</em>` : ""}</span>` : `<span class="pill">${icon("check", "i16", 2.4)}${L("اكتمل التوثيق", "Documentation complete")}</span>`}
-     <button class="glass press" data-a="torch" aria-label="${L("الفلاش", "Flash")}" aria-pressed="${CAM.torch}">${icon(CAM.torch ? "bolt" : "boltOff", "i18", 2)}</button></div>
+     <div class="row gap8"><button class="glass press ${EYE.on ? "eye-on" : ""}" data-a="eyeToggle" aria-label="${L("مساعد الكاميرا", "Camera assistant")}" aria-pressed="${EYE.on}">${icon("sparkle", "i18", 2)}</button>
+     <button class="glass press" data-a="torch" aria-label="${L("الفلاش", "Flash")}" aria-pressed="${CAM.torch}">${icon(CAM.torch ? "bolt" : "boltOff", "i18", 2)}</button></div></div>
    <div class="row gap8 center" style="margin-top:14px">${chip(q.sharp, q.sharp ? L("واضحة", "Sharp") : L("ثبّت الجوال", "Hold steady"), q.sharp ? "check" : "hand")}${chip(q.light === "ok", q.light === "ok" ? L("الإضاءة جيدة", "Good light") : q.light === "dark" ? L("مظلمة، شغّل الفلاش", "Too dark, use flash") : L("ساطعة جدًا", "Too bright"), q.light === "ok" ? "sun" : "alert")}</div>
    ${CAM.sim ? `<p class="cap" style="text-align:center;color:rgba(255,255,255,.75);margin-top:10px;padding:0 20px">${L("لا توجد كاميرا متاحة هنا. التقط صورة تجريبية أو ارفع صورة من جهازك.", "No camera is available here. Take a demo shot or upload a photo from your device.")}</p>` : ""}
    <div class="guide ${q.ok ? "ok" : ""}"><i></i><i></i><i></i><i></i></div>
-   <span class="hint-pill">${L("ابتعد خطوتين حتى تظهر الزاوية كاملة", "Step back two paces so the whole corner fits")}</span>
+   ${(() => { const e = EYE.on && EYE.last?.shot === n ? EYE.last : null;
+     return e ? `<span class="hint-pill eye ${e.ok ? "ok" : ""}">${icon("sparkle", "i16", 2)}<span>${esc(e.say || e.sees)}</span>${e.damage ? `<em>${L("ضرر ظاهر", "Damage seen")}</em>` : ""}</span>`
+       : `<span class="hint-pill">${L("ابتعد خطوتين حتى تظهر الزاوية كاملة", "Step back two paces so the whole corner fits")}</span>`; })()}
    ${n ? `<div class="row center" style="margin-bottom:12px"><button class="pill press dmgt ${CAM.dmg ? "on" : ""}" data-a="dmgToggle" aria-pressed="${CAM.dmg}">${icon("alert", "i16", 2.2)}${L("يظهر فيها ضرر", "Shows damage")}</button></div>` : ""}
    <div class="row between" style="align-items:center">
      <div style="flex:1;display:flex">${mini}</div>
@@ -1027,6 +1082,7 @@ async function decideQuote(id, decision, note, close) {
   }
 }
 const QA = {
+  eyeToggle: () => { EYE.on = !EYE.on; TM.ls.set("tm.eye", EYE.on ? "1" : "0"); if (!EYE.on) { EYE.audio?.pause(); speechSynthesis?.cancel?.(); EYE.speaking = false; EYE.last = null; } drawCam(); },
   quoteApprove: (id) => {
     const q = liveQuote(TM.case(id)); if (!q) return;
     TM.sheet(`<h2 class="h-title">${L("الموافقة على عرض السعر", "Approve the quote")}</h2>

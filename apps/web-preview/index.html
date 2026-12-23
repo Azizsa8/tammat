@@ -14,7 +14,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=7">
 <style>
 /* driver shell */
 #app{display:flex;height:100dvh;width:100%}
@@ -130,6 +130,11 @@ i.lg.ok{background:var(--success)}i.lg.bad{background:var(--danger)}i.lg.skip{ba
 .guide i:nth-child(3){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:16px}
 .guide i:nth-child(4){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:16px}
 .hint-pill{align-self:center;padding:7px 16px;border-radius:999px;background:rgba(0,0,0,.38);font-size:13px;margin-bottom:auto;text-align:center}
+.hint-pill.eye{display:inline-flex;align-items:center;gap:8px;max-width:88%;padding:9px 16px;font-size:14px;font-weight:600;background:rgba(10,14,20,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);animation:eyein .3s ease-out}
+.hint-pill.eye.ok{border-color:rgba(52,211,153,.7);box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.hint-pill.eye em{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,.9);color:#111}
+.glass.eye-on{background:rgba(52,211,153,.28);color:#a7f3d0}
+@keyframes eyein{from{opacity:0;transform:translateY(6px)}}
 .shutter{width:82px;height:82px;border-radius:50%;border:5px solid #fff;display:grid;place-items:center;transition:opacity .2s;flex:none}
 .shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:transform .12s}
 .shutter:active b{transform:scale(.9)}
@@ -150,7 +155,7 @@ i.lg.ok{background:var(--success)}i.lg.bad{background:var(--danger)}i.lg.skip{ba
 <div id="app"></div>
 <div id="ov" hidden></div>
 <noscript><p style="padding:24px">Tammat needs JavaScript to run.</p></noscript>
-<script src="core.js"></script>
-<script src="driver.js"></script>
+<script src="core.js?v=7"></script>
+<script src="driver.js?v=7"></script>
 </body>
 </html>

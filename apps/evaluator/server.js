@@ -22,6 +22,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { assist } from "./assist.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8080);
@@ -266,6 +267,9 @@ async function api(req, res, parts) {
   }
   if (resource === "session" && m === "GET") return send(res, 200, { evaluator: authed(req, "evaluator"), insurer: authed(req, "insurer") });
 
+  // Camera assistant (vision + voice) for the driver apps: open like the report upload, rate-limited in assist.js.
+  if (resource === "assist") return assist(req, res, id, { send, readBody });
+
   if (!["cases", "stream", "claims"].includes(resource)) return send(res, 404, { error: "not found" });
   if (id && !ID_RE.test(id)) return send(res, 400, { error: "bad id" });
 
@@ -498,7 +502,7 @@ await loadAll();
 http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, "http://x");
   const driverCall = req.method === "GET" ? /^\/api\/cases\/[^/]+\/driver$/.test(pathname) : ["POST", "PUT", "OPTIONS"].includes(req.method);
-  if (pathname.startsWith("/api/cases") && driverCall) {
+  if ((pathname.startsWith("/api/cases") && driverCall) || pathname.startsWith("/api/assist/")) {
     driverCors(req, res);
     if (req.method === "OPTIONS") {
       res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST, PUT", "Access-Control-Allow-Headers": "Content-Type, X-Upload-Token", "Access-Control-Max-Age": "600" });
