@@ -16,6 +16,7 @@ dist/
 .env.*
 
 apps/evaluator/ACCESS-CODE.local.txt
+apps/evaluator/INSURER-CODE.local.txt
 apps/evaluator/data/
 
 **/appcheck-token.local.txt

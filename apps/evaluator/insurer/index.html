@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>تمّت · مكتب المطالبات</title>
+  <meta name="theme-color" content="#0b1f3a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=1" />
+</head>
+<body>
+  <section class="login" id="login" hidden>
+    <form class="login-card" id="loginForm">
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg></span><div><b data-t="brand">تمّت</b><small data-t="desk">مكتب مطالبات المركبات</small></div></div>
+      <h1 data-t="signinTitle">دخول موظفي المطالبات</h1>
+      <p data-t="signinBody">أدخل رمز الدخول الخاص بشركة التأمين.</p>
+      <input id="staffName" type="text" autocomplete="name" maxlength="60" />
+      <input id="code" type="password" autocomplete="current-password" required />
+      <button class="btn primary" type="submit" data-t="signin">دخول</button>
+      <p class="err" id="loginErr" hidden></p>
+      <p class="fine" data-t="proto">نموذج أولي. لا يرتبط رسمياً بنجم أو بأي شركة تأمين.</p>
+    </form>
+    <div class="login-art" aria-hidden="true"><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div></div>
+  </section>
+
+  <div class="shell" id="app" hidden>
+    <nav class="rail" aria-label="nav">
+      <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg></span><div><b data-t="brand">تمّت</b><small data-t="desk">مكتب مطالبات المركبات</small></div></div>
+      <button class="nav on" data-view="inbox"><svg viewBox="0 0 24 24"><path d="M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6l2-8Z"/></svg><span data-t="inbox">صندوق المطالبات</span><em id="navCount"></em></button>
+      <button class="nav" data-view="dashboard"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-t="dashboard">لوحة الأداء</span></button>
+      <div class="rail-foot">
+        <span class="live" id="live"><i></i><span data-t="live">مباشر</span></span>
+        <div class="row gap8"><button class="chip" id="langBtn">EN</button><button class="chip" id="outBtn" data-t="signout">خروج</button></div>
+        <p class="fine" data-t="proto">نموذج أولي. لا يرتبط رسمياً بنجم أو بأي شركة تأمين.</p>
+      </div>
+    </nav>
+    <main class="main" id="main"></main>
+  </div>
+
+  <div class="lightbox" id="lightbox" hidden><button class="lb-close" id="lbClose" aria-label="close">×</button><img id="lbImg" alt="" /><div class="lb-cap" id="lbCap"></div></div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="app.js?v=1"></script>
+</body>
+</html>

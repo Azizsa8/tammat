@@ -65,6 +65,7 @@ function home() {
     ${draftStarted() ? `<button class="card tap span row gap12 resume" data-a="resume" style="text-align:start"><span class="ic i24" style="color:var(--warning)">${icon("clock", "i24")}</span><span class="col grow"><b>${L("لديك بلاغ لم يكتمل", "You have an unfinished report")}</b><span class="cap">${L(`بدأ ${TM.ago(D.startedAt)} · ${countCaptured()} صور محفوظة`, `Started ${TM.ago(D.startedAt)} · ${countCaptured()} photos saved`)}</span></span>${icon(TM.fwd(), "i20")}</button>` : ""}
     <section class="hero span"><div class="tilt" id="tilt"><div class="idle stage">${TM.carSide(v.color)}</div></div><p class="cap" style="text-align:center">${L("اسحب لتدوير السيارة", "Drag to rotate the car")}</p></section>
     ${needs ? needsCard(act) : ""}
+    ${quotePeek()}
     <div class="grid2 span" style="grid-template-columns:1.4fr 1fr">
       ${act ? `<button class="card tap col gap12" data-a="openCase" data-v="${act.id}" style="text-align:start">
         <div class="row between"><h2 class="h-head">${L("الحالة الحالية", "Current case")}</h2>${icon(TM.fwd(), "i18")}</div>
@@ -528,7 +529,7 @@ function sendingView() {
 /* ================= evaluation centre ================= */
 // Same contract as the Android app (apps/android/.../data/EvaluatorSync.kt): the report goes
 // first so the case shows up at once, then each photo on its own request.
-const CENTRE = "https://tammat-evaluator.wasm.ink";
+const CENTRE = localStorage.getItem("tm.centreUrl") || "https://tammat-evaluator.wasm.ink"; // override only for local testing
 const CENTRE_SHOT = { front: "front", frontRight: "frontRightCorner", right: "rightSide", rearRight: "rearRightCorner", rear: "rear", rearLeft: "rearLeftCorner",
   left: "leftSide", frontLeft: "frontLeftCorner", roof: "roof", damage: "damageCloseUp", plate: "ownPlate", otherPlate: "otherPlate", scene: "wholeScene" };
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -620,6 +621,7 @@ function caseView() {
       <div class="steps">${Array.from({ length: 9 }, (_, i) => `<b class="${i < s.step ? "on" : ""}"></b>`).join("")}</div>
       <p class="small">${pick(TM.nextStepText(c))}</p>
     </div>
+    ${claimPanel(c)}
     ${casePanel(c)}
     <div class="seg full" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${V.caseTab === k ? "on" : ""}" data-a="caseTab" data-v="${k}" aria-selected="${V.caseTab === k}">${pick(l)}${k === "messages" && unreadMsgs ? ` <span class="tag bad num" style="height:18px;padding:0 6px">${unreadMsgs}</span>` : ""}</button>`).join("")}</div>
     <div class="fade-in">${({ timeline: caseTimeline, evidence: caseEvidence, documents: caseDocs, messages: caseMessages })[V.caseTab](c)}</div>
@@ -938,7 +940,118 @@ const A = {
   copyCaseRef: async (v) => { try { await navigator.clipboard.writeText(v); } catch (e) {} TM.toast(L("نُسخ رقم المرجع", "Reference copied"), "copy"); },
   withdraw: (v) => { TM.act(v, "withdraw", "driver"); TM.toast(L("سُحب البلاغ", "Report withdrawn")); },
 };
-Object.assign(A, WSA);
+/* ================= insurer: quotations and messages from the claims desk ================= */
+// The claims desk (tammat-evaluator.wasm.ink/insurer/) prices the case this browser reported.
+// The browser reads the claim with the same upload secret it used to send the report, so only
+// the phone that reported can see or answer the quotation.
+const CLAIMS = (() => { try { return JSON.parse(localStorage.getItem("tm.claims") || "{}"); } catch { return {}; } })();
+const saveClaims = () => localStorage.setItem("tm.claims", JSON.stringify(CLAIMS));
+function centreOf(caseId) { try { const x = JSON.parse(localStorage.getItem("tm.centre." + caseId)); return x?.id && x?.token ? x : null; } catch { return null; } }
+function liveQuote(c) { const q = CLAIMS[c.id]?.quotes?.at(-1); return q && q.status === "sent" ? q : null; }
+async function centreCall(caseId, path, body) {
+  const who = centreOf(caseId); if (!who) return null;
+  const init = body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Upload-Token": who.token }, body: JSON.stringify(body) } : { headers: { "X-Upload-Token": who.token } };
+  const r = await fetch(`${CENTRE}/api/cases/${encodeURIComponent(who.id)}/${path}`, init);
+  if (!r.ok) throw Object.assign(new Error("http " + r.status), { status: r.status });
+  return r.json();
+}
+function takeClaim(caseId, view) {
+  const prev = CLAIMS[caseId]; CLAIMS[caseId] = view; saveClaims();
+  const c = TM.case(caseId), pq = prev?.quotes?.at(-1), q = view.quotes?.at(-1);
+  if (q && q.status === "sent" && q.id !== pq?.id) {
+    const title = q.version > 1 ? ["وصلك عرض سعر معدّل من التأمين", "A revised quote from your insurer"] : ["وصلك عرض سعر من التأمين", "A quote from your insurer"];
+    const body = `${TM.sar(q.totals.total)} · ${c?.ref || ""}`;
+    TM.notify(caseId, title, [body, body]); TM.save(); TM.toast(pick(title), "bell"); TM.vib(30);
+  }
+  const fresh = (view.messages || []).filter((m) => m.from === "insurer" && !(prev?.messages || []).some((p) => p.id === m.id));
+  if (prev && fresh.length) { const m = fresh.at(-1).text; TM.notify(caseId, ["رسالة من شركة التأمين", "Message from your insurer"], [m, m]); TM.save(); TM.toast(L("رسالة من شركة التأمين", "Message from your insurer"), "bell"); }
+}
+let claimPolling = false;
+async function pollClaims() {
+  if (claimPolling || document.hidden) return; claimPolling = true;
+  let changed = false;
+  try {
+    for (const c of myCases()) {
+      if (!centreOf(c.id)) continue;
+      try { const v = await centreCall(c.id, "driver"); if (v && JSON.stringify(v) !== JSON.stringify(CLAIMS[c.id])) { takeClaim(c.id, v); changed = true; } } catch {}
+    }
+  } finally { claimPolling = false; }
+  // Never repaint under an open sheet, the camera or the report flow.
+  if (!changed || document.querySelector(".sheet-bg") || ["camera", "report"].includes(V.ov?.name)) return;
+  if (V.ov) renderOv(true); else render(true);
+}
+const QACT = { replace: ["استبدال", "Replace"], repair: ["إصلاح", "Repair"], paint: ["دهان", "Paint"], check: ["فحص", "Inspect"] };
+function quotePeek() {
+  const c = myCases().find(liveQuote); if (!c) return "";
+  const q = liveQuote(c);
+  return `<button class="card tap span row gap16 needs" data-a="openCase" data-v="${c.id}" style="text-align:start"><span class="nicon">${icon("doc", "i22")}</span>
+    <span class="col grow gap4"><span class="cap" style="color:var(--danger)">${L("مطلوب منك", "Needs you")}</span><b>${L("عرض سعر من التأمين بانتظار ردك", "A quote from your insurer needs your answer")}</b>
+    <span class="small num">${TM.sar(q.totals.total)} · ${L("حصتك", "Your share")} ${TM.sar(q.totals.customerPays)}</span></span>${icon(TM.fwd(), "i18")}</button>`;
+}
+function claimPanel(c) {
+  const cl = CLAIMS[c.id]; if (!cl) return "";
+  const q = cl.quotes?.at(-1), msgs = cl.messages || [], out = [];
+  if (q) {
+    const until = new Date(new Date(q.sentAt).getTime() + q.validDays * 864e5).toISOString();
+    const st = { sent: [L("بانتظار ردك", "Waiting for you"), "warn"], approved: [L("وافقت على العرض", "You approved"), "ok"], declined: [L("رفضت العرض", "You declined"), "bad"] }[q.status] || [q.status, "info"];
+    const row = (l, v, big) => `<div class="row between ${big ? "" : "small"}"><span>${l}</span><b class="num" style="${big ? "font-size:22px" : "font-weight:600"}">${v}</b></div>`;
+    out.push(`<div class="card col gap12 ${q.status === "sent" ? "needs-panel" : ""}">
+      <div class="row between"><h2 class="h-head">${L("عرض السعر من التأمين", "Quote from your insurer")}</h2><span class="tag ${st[1]}"><span class="dot"></span>${st[0]}</span></div>
+      <div class="col gap8">${q.items.map((i) => `<div class="row between small"><span>${esc(i.part)} <span class="cap">· ${pick(QACT[i.action] || [i.action, i.action])}${i.qty > 1 ? ` ×${i.qty}` : ""}</span></span>
+        <span class="num">${TM.sar((i.qty * i.price) + (i.hours * q.laborRate))}</span></div>`).join("")}</div>
+      <div class="col gap6" style="border-top:1px solid var(--line);padding-top:10px">${row(L("القطع", "Parts"), TM.sar(q.totals.parts))}${row(L("الأجور", "Labour"), TM.sar(q.totals.labor))}${row(L("ضريبة القيمة المضافة", "VAT"), TM.sar(q.totals.vat))}${row(L("الإجمالي", "Total"), TM.sar(q.totals.total), true)}</div>
+      <div class="grid2"><div class="card col gap4" style="padding:12px"><span class="cap">${L("تدفعه شركة التأمين", "Your insurer pays")}</span><b class="num">${TM.sar(q.totals.insurerPays)}</b></div>
+        <div class="card col gap4" style="padding:12px"><span class="cap">${L("حصتك (التحمّل)", "Your share (deductible)")}</span><b class="num">${TM.sar(q.totals.customerPays)}</b></div></div>
+      ${q.workshop?.name ? `<div class="row gap12 small">${icon("wrench", "i20")}<span class="col"><b>${esc(q.workshop.name)}</b>${q.workshop.city ? `<span class="cap">${esc(q.workshop.city)}</span>` : ""}</span></div>` : ""}
+      ${q.note ? `<div class="bub" style="max-width:100%">${esc(q.note)}</div>` : ""}
+      <p class="cap num">${L("النسخة", "Version")} ${q.version} · ${L("صالح حتى", "Valid until")} ${TM.date(until)}</p>
+      ${q.status === "sent" ? `<div class="row gap8"><button class="btn press" style="flex:1" data-a="quoteApprove" data-v="${c.id}">${icon("check")}${L("موافق على العرض", "Approve the quote")}</button>
+        <button class="btn ghost press" data-a="quoteDecline" data-v="${c.id}">${L("رفض", "Decline")}</button></div>` : ""}
+      <p class="cap">${L("العرض من شركة التأمين. قرار المسؤولية يصدر من نجم.", "This quote is from your insurer. Najm issues the liability decision.")}</p></div>`);
+  }
+  if (msgs.length || q) out.push(`<div class="card col gap12"><div class="row between"><h2 class="h-head">${L("محادثة شركة التأمين", "Chat with your insurer")}</h2>${icon("msg", "i20")}</div>
+    ${msgs.length ? `<div class="col gap8">${msgs.slice(-4).map((m) => `<div class="bub${m.from === "driver" ? " me" : ""}" style="max-width:90%;${m.from === "driver" ? "align-self:flex-end" : ""}">${esc(m.text)}<br><span class="cap">${TM.ago(m.at)}</span></div>`).join("")}</div>` : ""}
+    <button class="btn ghost press" data-a="claimReply" data-v="${c.id}">${L("اكتب لشركة التأمين", "Write to your insurer")}</button></div>`);
+  return out.join("");
+}
+async function decideQuote(id, decision, note, close) {
+  const q = liveQuote(TM.case(id)); if (!q) return close();
+  try {
+    const v = await centreCall(id, "decision", { quoteId: q.id, decision, note });
+    takeClaim(id, v); close(); TM.vib(20);
+    TM.toast(decision === "approve" ? L("وصلت موافقتك لشركة التأمين", "Your approval reached your insurer") : L("وصل ردك لشركة التأمين", "Your answer reached your insurer"));
+    renderOv(true);
+  } catch (e) {
+    TM.toast(e.status === 409 ? L("العرض تغيّر. حدّثنا الشاشة", "The quote changed. The screen is updated") : L("تعذّر الإرسال. تحقق من الإنترنت", "Couldn't send. Check your connection"), "alert");
+    close(); pollClaims();
+  }
+}
+const QA = {
+  quoteApprove: (id) => {
+    const q = liveQuote(TM.case(id)); if (!q) return;
+    TM.sheet(`<h2 class="h-title">${L("الموافقة على عرض السعر", "Approve the quote")}</h2>
+      <p class="body">${L(`إجمالي الإصلاح ${TM.sar(q.totals.total)}، وحصتك ${TM.sar(q.totals.customerPays)}. بعد موافقتك تعتمد شركة التأمين الإصلاح${q.workshop?.name ? " في " + esc(q.workshop.name) : ""}.`,
+        `Repair total ${TM.sar(q.totals.total)}, your share ${TM.sar(q.totals.customerPays)}. Once you approve, your insurer authorizes the repair${q.workshop?.name ? " at " + esc(q.workshop.name) : ""}.`)}</p>
+      <div class="col gap8" style="margin-top:16px"><button class="btn press" id="qaGo">${icon("check")}${L("أوافق", "I approve")}</button><button class="btn ghost press" data-close>${L("رجوع", "Back")}</button></div>`,
+      (el, close) => { el.querySelector("#qaGo").onclick = (e) => { e.currentTarget.disabled = true; decideQuote(id, "approve", "", close); }; });
+  },
+  quoteDecline: (id) => {
+    TM.sheet(`<h2 class="h-title">${L("رفض عرض السعر", "Decline the quote")}</h2><p class="small">${L("اكتب السبب لتعدّل شركة التأمين العرض.", "Say why, so your insurer can revise the quote.")}</p>
+      <textarea id="qaNote" rows="3" maxlength="1000" style="width:100%;margin-top:12px" placeholder="${L("مثال: أفضّل ورشة أقرب", "For example: I'd prefer a closer workshop")}"></textarea>
+      <div class="col gap8" style="margin-top:16px"><button class="btn danger press" id="qaGo">${L("إرسال الرفض", "Send my answer")}</button><button class="btn ghost press" data-close>${L("رجوع", "Back")}</button></div>`,
+      (el, close) => { el.querySelector("#qaGo").onclick = (e) => { e.currentTarget.disabled = true; decideQuote(id, "decline", el.querySelector("#qaNote").value.trim(), close); }; });
+  },
+  claimReply: (id) => {
+    TM.sheet(`<h2 class="h-title">${L("رسالة لشركة التأمين", "Message your insurer")}</h2>
+      <textarea id="crText" rows="3" maxlength="2000" style="width:100%;margin-top:12px"></textarea>
+      <div class="col gap8" style="margin-top:16px"><button class="btn press" id="crGo">${icon("send")}${L("إرسال", "Send")}</button><button class="btn ghost press" data-close>${L("رجوع", "Back")}</button></div>`,
+      (el, close) => { el.querySelector("#crGo").onclick = async (e) => {
+        const text = el.querySelector("#crText").value.trim(); if (!text) return; e.currentTarget.disabled = true;
+        try { takeClaim(id, await centreCall(id, "driver-messages", { text })); close(); TM.toast(L("وصلت رسالتك", "Message sent")); renderOv(true); }
+        catch { e.currentTarget.disabled = false; TM.toast(L("تعذّر الإرسال. تحقق من الإنترنت", "Couldn't send. Check your connection"), "alert"); } }; });
+  },
+};
+Object.assign(A, WSA, QA);
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (!f) return; if (el.tagName === "A" && !el.getAttribute("href")) e.preventDefault(); f(el.dataset.v, el, e);
@@ -979,5 +1092,6 @@ const hide = TM.splash(TM.L("بلاغ الحادث في دقائق", "Accident r
 TM.pwa();
 TM.loadWorkshops().then(() => { if (!V.ov) render(true); });
 TM.ready.then(() => { V._lastStates = Object.fromEntries(myCases().map((c) => [c.id, c.state])); render(); setTimeout(() => hide?.(), 1300); });
-setInterval(() => { if (!V.ov && !document.hidden) render(true); }, 60000); // keep relative times fresh
+setInterval(() => { if (!V.ov && !document.hidden) render(true); }, 60000);
+TM.ready.then(pollClaims); setInterval(pollClaims, 5000); document.addEventListener("visibilitychange", pollClaims); // keep relative times fresh
 })();
