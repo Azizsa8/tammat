@@ -64,6 +64,23 @@
     saved: ["محفوظ", "Saved"], savingNow: ["يحفظ…", "Saving…"], newCase: ["بلاغ جديد وصل", "New report received"], demo: ["تجريبي", "Demo"],
     received: ["استُلم البلاغ", "Report received"], signout: ["خروج", "Sign out"], photosShort: ["صور", "photos"], dmgShort: ["ضرر", "damage"],
     noPhoto: ["بدون صورة", "No photo"], unknown: ["غير محدد", "Not given"],
+    modeCases: ["الحالات", "Cases"], modeCatalog: ["دليل المركبات والقطع", "Vehicles and parts"],
+    catTitle: ["دليل المركبات والقطع", "Vehicles and parts reference"], catSub: ["فك رقم الهيكل، موديلات كل ماركة، وقائمة القطع الموحّدة للتقييم.", "Decode a VIN, see each brand's models, and the standard parts list for evaluation."],
+    vinTitle: ["فك رقم الهيكل (VIN)", "Decode a VIN"], vinPh: ["17 حرف ورقم، مثال JTDKN3DU5A0000000", "17 letters and digits, e.g. JTDKN3DU5A0000000"], decode: ["فك الرقم", "Decode"],
+    vinBad: ["رقم الهيكل 17 خانة من حروف وأرقام، بدون I و O و Q.", "A VIN is 17 letters and digits, without I, O or Q."], vinFail: ["خدمة NHTSA ما ردّت. جرّب بعد شوي.", "The NHTSA service did not answer. Try again shortly."],
+    checkOk: ["خانة التحقق سليمة", "Check digit valid"], checkNa: ["خانة التحقق لا تنطبق (غالباً سيارة غير أمريكية المنشأ)", "Check digit does not match (common for non-North-American VINs)"],
+    body: ["الهيكل", "Body"], engine: ["المحرك", "Engine"], drive: ["الدفع", "Drive"], fuel: ["الوقود", "Fuel"], plant: ["بلد التصنيع", "Built in"], maker: ["الشركة المصنّعة", "Manufacturer"], airbagsL: ["الوسائد الهوائية", "Airbags"], adasL: ["أنظمة مساعدة السائق", "Driver assistance"],
+    openParts: ["افتح قطع هذا الطراز", "Open this model's parts"], brands: ["الماركات", "Brands"], brandSearch: ["ابحث عن ماركة", "Search brands"],
+    oAll: ["الكل", "All"], oJP: ["اليابان", "Japan"], oKR: ["كوريا", "Korea"], oUS: ["أمريكا", "USA"], oEU: ["أوروبا", "Europe"], oCN: ["الصين", "China"],
+    ksaModels: ["موديلات السوق السعودي", "Saudi market models"], ksaNote: ["قائمة مرجعية أعدّتها تمّت من معلومات الماركات المنشورة.", "A reference list prepared by Tammat from published brand information."],
+    nhtsaModels: ["موديلات NHTSA (السوق الأمريكي)", "NHTSA models (US market)"], nhtsaNone: ["هذه الماركة غير موجودة في قاعدة NHTSA.", "This brand is not in the NHTSA database."], nhtsaLoad: ["نجيب الموديلات من NHTSA…", "Loading models from NHTSA…"],
+    modelYear: ["سنة الصنع", "Model year"], pickModel: ["اختر الطراز", "Pick a model"], partsFor: ["قطع", "Parts for"], allParts: ["قائمة القطع الموحّدة", "Standard parts list"],
+    partsNote: ["قائمة مرجعية وليست كتالوج الوكيل. رقم القطعة وسعرها من الوكيل أو المورّد.", "Reference list, not a dealer catalogue. Part number and price come from the dealer or supplier."],
+    ops: ["الأعمال", "Work"], calib: ["معايرة", "Calibration"], inDiagram: ["على الرسم", "On the drawing"], sources: ["مصادر البيانات", "Data sources"],
+    srcLogos: ["شعارات الماركات: car-logos-dataset (رخصة MIT). الشعارات علامات تجارية لأصحابها وتُعرض للتعريف بالمركبة فقط.", "Brand logos: car-logos-dataset (MIT licence). Logos are trademarks of their owners, shown only to identify the vehicle."],
+    srcNhtsa: ["فك رقم الهيكل وموديلات السوق الأمريكي: قاعدة NHTSA vPIC المفتوحة.", "VIN decoding and US-market models: the open NHTSA vPIC database."],
+    vinCheck: ["تحقّق من رقم الهيكل", "Check the VIN"], vinMatch: ["يطابق المركبة المسجّلة في البلاغ", "Matches the vehicle in the report"], vinMismatch: ["لا يطابق الصنع المسجّل في البلاغ، راجع الاستمارة", "Does not match the make in the report; check the registration"],
+    catOpen: ["دليل القطع", "Parts reference"], back: ["رجوع", "Back"],
   };
   const t = (k) => (D[k] ? D[k][lang === "ar" ? 0 : 1] : k);
   const L = (pair) => (lang === "ar" ? pair[0] : pair[1]);
@@ -138,6 +155,7 @@
     document.title = `${lang === "ar" ? "تمّت" : "Tammat"} · ${t("centre")}`;
     renderQueue();
     if (current) renderCase();
+    if (mode === "catalog" && REF.brands) renderCatalog();
   }
 
   /* ---------- sign in ---------- */
@@ -249,6 +267,7 @@
     current.evaluation = current.evaluation || {};
     selPart = null;
     if (!["overview", "photos", "damage", "sourcing", "estimate", "messages", "report"].includes(tab)) tab = "overview";
+    if (mode !== "cases") setMode("cases");
     $("#empty").hidden = true; $("#case").hidden = false;
     renderQueue(); renderCase();
     $("#work").scrollTop = 0;
@@ -344,9 +363,10 @@
       : `<section class="card" style="margin-bottom:16px;border-color:#f0dcae;background:#fffaf0"><h3>${t("arrivalTitle")}</h3><p>${t("arrivalWait")}</p></section>`;
     return arr + `
       <div class="grid3">
-        <section class="card"><h3>${t("vehicle")}</h3><dl class="kv">
+        <section class="card"><h3>${t("vehicle")}${brandOf(c.vehicle?.make) ? `<button class="btn small" data-opencat="1">${t("catOpen")}</button>` : ""}</h3>
+          ${brandOf(c.vehicle?.make) ? `<div class="veh-brand">${logo(brandOf(c.vehicle?.make), "logo")}<b>${esc(brandName(brandOf(c.vehicle?.make)))}</b></div>` : ""}<dl class="kv">
           <dt>${t("make")}</dt><dd>${esc(vehLine(c.vehicle))}</dd><dt>${t("color")}</dt><dd>${esc(c.vehicle?.color || "—")}</dd>
-          <dt>${t("plate")}</dt><dd class="num">${esc(c.vehicle?.plate || "—")}</dd><dt>${t("vin")}</dt><dd class="num">${esc(c.vehicle?.vin || "—")}</dd></dl></section>
+          <dt>${t("plate")}</dt><dd class="num">${esc(c.vehicle?.plate || "—")}</dd><dt>${t("vin")}</dt><dd><span class="num">${esc(c.vehicle?.vin || "—")}</span> ${caseVinLine(c)}</dd></dl></section>
         <section class="card"><h3>${t("driver")}</h3><dl class="kv">
           <dt>${t("name")}</dt><dd>${esc(c.driver?.name || "—")}</dd><dt>${t("mobile")}</dt><dd class="num">${c.driver?.phone ? `<a href="tel:${esc(c.driver.phone)}">${esc(c.driver.phone)}</a>` : "—"}</dd></dl></section>
         <section class="card"><h3>${t("accident")}</h3><dl class="kv">
@@ -418,9 +438,11 @@
     const p = selPart && partById[selPart];
     const pd = p ? e.parts[p.id] || {} : null;
     const related = p ? current.shots.filter((s) => s.photo && p.s.includes(s.id)) : [];
+    const ref = p && REF.parts?.parts.find((x) => x.id === p.id);
     return `<div class="dmg-layout">
       <div class="card">${carSvg()}
         <div style="margin-top:14px">${p ? `<h3>${esc(L(p.n))}</h3>
+          ${ref?.adas ? `<p class="tag adas" style="display:inline-block;margin-bottom:8px">⚠ ${esc(L(REF.parts.adas[ref.adas]))}</p>` : ""}
           <label class="note">${t("relatedPhotos")}</label>
           <div class="part-photos">${related.map((s) => `<img src="${photoUrl(current.id, s.id, s.receivedSha256)}" data-zoom="${esc(s.id)}" alt="" />`).join("") || `<span class="note">${t("noPhoto")}</span>`}</div>
           <label class="note" style="display:block;margin-top:10px">${t("notes")}</label>
@@ -591,6 +613,163 @@
   $("#lightbox").addEventListener("click", (e) => { if (e.target.id !== "lbImg") $("#lightbox").hidden = true; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#lightbox").hidden = true; });
   setInterval(() => renderQueue(), 60_000);
+
+  /* ---------- vehicles and parts reference ---------- */
+  // brands.json: real brand logos (open car-logos-dataset) and Saudi-market model lists.
+  // parts.json: the standard parts list. NHTSA vPIC (via the server): VIN decoding, US-market models.
+  let mode = "cases";
+  const REF = { brands: null, parts: null, p: null };
+  const CAT = { brand: null, model: null, year: new Date().getFullYear(), group: "front", q: "", origin: "all", vin: "", vinRes: null, vinErr: "", busy: false, nhtsa: {}, hover: null };
+  const ORIGIN = { JP: "oJP", KR: "oKR", US: "oUS", DE: "oEU", GB: "oEU", FR: "oEU", CN: "oCN" };
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g, "");
+  const loadRef = () => REF.p || (REF.p = Promise.all([fetch("brands.json").then((r) => r.json()), fetch("parts.json").then((r) => r.json())])
+    .then(([b, p]) => { REF.brands = b.brands; REF.parts = p; return REF; }).catch(() => { REF.p = null; return null; }));
+  function brandOf(make) {
+    const k = norm(make); if (!k || !REF.brands) return null;
+    return REF.brands.find((b) => [b.slug, b.en, b.ar].some((x) => norm(x) === k)) || REF.brands.find((b) => k.startsWith(norm(b.en)) || norm(b.en).startsWith(k) && k.length > 2) || null;
+  }
+  const logo = (b, cls = "logo") => (b ? `<img class="${cls}" src="brands/${esc(b.slug)}.png" alt="${esc(b.en)}" loading="lazy" />` : "");
+  const brandName = (b) => (lang === "ar" ? `${b.ar} · ${b.en}` : b.en);
+
+  function setMode(m) {
+    mode = m;
+    $$("#modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+    $("#catalog").hidden = m !== "catalog";
+    $("#case").hidden = m !== "cases" || !current;
+    $("#empty").hidden = m !== "cases" || !!current;
+    if (m === "catalog") loadRef().then(renderCatalog);
+  }
+  $("#modes").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
+
+  function vinCard() {
+    const r = CAT.vinRes, b = r && brandOf(r.make);
+    const row = (k, v) => (v ? `<dt>${t(k)}</dt><dd>${esc(v)}</dd>` : "");
+    const adas = r ? Object.entries({ fcw: ["تحذير الاصطدام الأمامي", "Forward collision warning"], aeb: ["الفرملة التلقائية", "Automatic braking"], lane: ["تحذير مغادرة المسار", "Lane departure warning"], blindSpot: ["مراقبة النقطة العمياء", "Blind-spot monitor"], camera: ["كاميرا خلفية", "Rear camera"] })
+      .filter(([k]) => r.adas?.[k] && !/not/i.test(r.adas[k])).map(([, l]) => L(l)) : [];
+    return `<section class="card vin-card"><h3>${t("vinTitle")}</h3>
+      <form class="vin-form" id="vinForm"><input class="in num" id="vinIn" maxlength="17" spellcheck="false" autocomplete="off" value="${esc(CAT.vin)}" placeholder="${t("vinPh")}" /><button class="btn primary" ${CAT.busy ? "disabled" : ""}>${CAT.busy ? "…" : t("decode")}</button></form>
+      ${CAT.vinErr ? `<p class="badge-bad" style="margin-top:8px">${esc(CAT.vinErr)}</p>` : ""}
+      ${r ? `<div class="vin-res">${b ? logo(b, "logo lg") : ""}<div class="grow">
+        <h2>${esc([r.make, r.model, r.year].filter(Boolean).join(" ") || t("unknown"))}${r.trim ? ` <small class="muted">${esc(r.trim)}</small>` : ""}</h2>
+        <p class="${r.checkDigit ? "badge-ok" : "note"}">${r.checkDigit ? "✓ " + t("checkOk") : t("checkNa")}</p>
+        <dl class="kv" style="margin-top:10px">${row("body", [r.body, r.doors && r.doors + (lang === "ar" ? " أبواب" : " doors")].filter(Boolean).join(" · "))}${row("engine", r.engine)}${row("drive", r.drive)}${row("fuel", r.fuel)}${row("maker", r.manufacturer)}${row("plant", [r.plantCity, r.plantCountry].filter(Boolean).join(", "))}${row("airbagsL", r.airbags?.join(" · "))}${adas.length ? row("adasL", adas.join(" · ")) : ""}</dl>
+        ${r.note ? `<p class="note" style="margin-top:8px">NHTSA: ${esc(r.note)}</p>` : ""}
+        <div class="row-actions">${b ? `<button class="btn" data-cat-brand="${esc(b.slug)}" data-cat-model="${esc(r.model)}" data-cat-year="${esc(r.year)}">${t("openParts")}</button>` : ""}<a class="note" href="${esc(r.source.url)}" target="_blank" rel="noopener">NHTSA vPIC ↗</a></div>
+      </div></div>` : ""}
+    </section>`;
+  }
+  function brandGrid() {
+    const q = norm(CAT.q);
+    const list = REF.brands.filter((b) => (CAT.origin === "all" || ORIGIN[b.country] === CAT.origin) && (!q || [b.slug, b.en, b.ar].some((x) => norm(x).includes(q))));
+    return `<section class="card"><h3>${t("brands")} <span class="num muted">${list.length}</span></h3>
+      <div class="cat-tools"><input class="in" id="brandQ" value="${esc(CAT.q)}" placeholder="${t("brandSearch")}" />
+        <div class="seg" id="originSeg">${["all", "oJP", "oKR", "oUS", "oEU", "oCN"].map((o) => `<button data-origin="${o}" class="${CAT.origin === o ? "on" : ""}">${t(o === "all" ? "oAll" : o)}</button>`).join("")}</div></div>
+      <div class="brand-grid">${list.map((b) => `<button class="brand-tile ${CAT.brand === b.slug ? "on" : ""}" data-cat-brand="${esc(b.slug)}">${logo(b)}<b>${esc(lang === "ar" ? b.ar : b.en)}</b><small>${esc(lang === "ar" ? b.en : "")}</small></button>`).join("")}</div>
+    </section>`;
+  }
+  function brandPanel(b) {
+    const key = `${b.vpic}:${CAT.year}`, nh = CAT.nhtsa[key];
+    if (b.vpic && !nh) fetchModels(b, CAT.year);
+    const years = Array.from({ length: 16 }, (_, i) => new Date().getFullYear() + 1 - i);
+    const chip = (m) => `<button class="chip ${CAT.model === m ? "on" : ""}" data-cat-model="${esc(m)}">${esc(m)}</button>`;
+    return `<section class="card brand-panel"><div class="bp-head">${logo(b, "logo lg")}<div class="grow"><h2>${esc(brandName(b))}</h2><p class="note">${t(ORIGIN[b.country] || "oAll")}</p></div>
+        <label class="note">${t("modelYear")} <select class="in num" id="catYear">${years.map((y) => `<option ${y === CAT.year ? "selected" : ""}>${y}</option>`).join("")}</select></label></div>
+      <h3 style="margin-top:14px">${t("ksaModels")}</h3><p class="note">${t("ksaNote")}</p><div class="chips">${b.ksa.map(chip).join("")}</div>
+      <h3 style="margin-top:16px">${t("nhtsaModels")} · <span class="num">${CAT.year}</span></h3>
+      ${!b.vpic ? `<p class="note">${t("nhtsaNone")}</p>` : !nh ? `<p class="note">${t("nhtsaLoad")}</p>` : nh.error ? `<p class="badge-bad">${t("vinFail")}</p>`
+        : `<div class="chips">${nh.models.map(chip).join("") || `<span class="note">—</span>`}</div><p class="note" style="margin-top:6px"><a href="${esc(nh.source.url)}" target="_blank" rel="noopener">NHTSA vPIC ↗</a></p>`}
+    </section>`;
+  }
+  async function fetchModels(b, year) {
+    const key = `${b.vpic}:${year}`; if (CAT.nhtsa[key]) return;
+    CAT.nhtsa[key] = null;
+    try { CAT.nhtsa[key] = await api(`/api/vehicles/models/${encodeURIComponent(b.vpic)}?year=${year}`); }
+    catch { CAT.nhtsa[key] = { error: true }; }
+    if (mode === "catalog" && CAT.brand === b.slug) renderCatalog();
+  }
+  function partsPanel(b) {
+    const P = REF.parts, ops = P.about.ops, geo = Object.fromEntries(PARTS.filter((p) => p.g).map((p) => [p.id, p.g]));
+    const list = P.parts.filter((p) => p.g === CAT.group);
+    const title = b && CAT.model ? `${t("partsFor")} ${esc(b.en)} ${esc(CAT.model)}` : t("allParts");
+    return `<section class="card parts-panel"><h3>${title}</h3><p class="note">${t("partsNote")}</p>
+      <div class="seg wrap" id="groupSeg" style="margin-top:10px">${P.groups.map((g) => `<button data-group="${g.id}" class="${CAT.group === g.id ? "on" : ""}">${esc(lang === "ar" ? g.ar : g.en)} <span class="num">${P.parts.filter((p) => p.g === g.id).length}</span></button>`).join("")}</div>
+      <div class="pp-layout"><svg class="carsvg mini" viewBox="0 0 240 450" role="img"><text x="120" y="12" text-anchor="middle">${t("front")} ▲</text>
+          <rect x="30" y="16" width="180" height="420" rx="46" fill="#f3f6f5" stroke="#d5dfdb" />
+          ${Object.entries(geo).map(([id, [x, y, w, h, r]]) => `<rect class="part ${list.some((p) => p.id === id) ? "grp" : ""} ${CAT.hover === id ? "sel" : ""}" data-hpart="${id}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" />`).join("")}
+          <text x="120" y="447" text-anchor="middle">${t("rear")}</text></svg>
+        <table class="parts-table"><thead><tr><th>${t("part")}</th><th>${t("ops")}</th><th></th></tr></thead><tbody>
+        ${list.map((p) => `<tr data-hpart="${p.id}" class="${CAT.hover === p.id ? "sel" : ""}"><td><b>${esc(lang === "ar" ? p.ar : p.en)}</b><br><small class="muted">${esc(lang === "ar" ? p.en : p.ar)}</small></td>
+          <td>${p.ops.map((o) => `<span class="tag op-${o}">${esc(L(ops[o]))}</span>`).join(" ")}</td>
+          <td>${p.adas ? `<span class="tag adas" title="${esc(L(P.adas[p.adas]))}">⚠ ${t("calib")}</span><br><small class="muted">${esc(L(P.adas[p.adas]))}</small>` : geo[p.id] ? `<small class="muted">${t("inDiagram")}</small>` : ""}</td></tr>`).join("")}
+        </tbody></table></div>
+    </section>`;
+  }
+  function renderCatalog() {
+    const el = $("#catalog");
+    if (!REF.brands) { el.innerHTML = `<div class="card"><p class="note">${t("vinFail")}</p></div>`; return; }
+    const b = REF.brands.find((x) => x.slug === CAT.brand);
+    el.innerHTML = `<header class="cat-head"><h1>${t("catTitle")}</h1><p class="muted">${t("catSub")}</p></header>
+      ${vinCard()}
+      <div class="cat-grid">${brandGrid()}${b ? brandPanel(b) : ""}</div>
+      ${partsPanel(b)}
+      <footer class="card sources"><h3>${t("sources")}</h3><p class="note">${t("srcLogos")}</p><p class="note">${t("srcNhtsa")}</p><p class="note">${t("partsNote")}</p></footer>`;
+  }
+  async function decodeVin(vin) {
+    CAT.vin = vin.toUpperCase().replace(/[^A-Z0-9]/g, ""); CAT.vinErr = ""; CAT.vinRes = null;
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(CAT.vin)) { CAT.vinErr = t("vinBad"); return renderCatalog(); }
+    CAT.busy = true; renderCatalog();
+    try { CAT.vinRes = await api(`/api/vehicles/decode/${CAT.vin}`); } catch { CAT.vinErr = t("vinFail"); }
+    CAT.busy = false; renderCatalog();
+  }
+  // Opens the catalogue on a brand, model and year (from a case or a decoded VIN).
+  function openCatalogFor(slug, model, year) {
+    CAT.brand = slug || null; CAT.model = model || null; if (Number(year)) CAT.year = Number(year);
+    setMode("catalog"); $("#work").scrollTop = 0;
+  }
+  $("#catalog").addEventListener("submit", (e) => { if (e.target.id === "vinForm") { e.preventDefault(); decodeVin($("#vinIn").value); } });
+  $("#catalog").addEventListener("input", (e) => {
+    if (e.target.id === "brandQ") { CAT.q = e.target.value; const pos = e.target.selectionStart; renderCatalog(); const i = $("#brandQ"); i.focus(); i.setSelectionRange(pos, pos); }
+  });
+  $("#catalog").addEventListener("change", (e) => { if (e.target.id === "catYear") { CAT.year = Number(e.target.value); renderCatalog(); } });
+  $("#catalog").addEventListener("click", (e) => {
+    const br = e.target.closest("[data-cat-brand]");
+    if (br) { const same = CAT.brand === br.dataset.catBrand; CAT.brand = br.dataset.catBrand; CAT.model = br.dataset.catModel || (same ? CAT.model : null); if (Number(br.dataset.catYear)) CAT.year = Number(br.dataset.catYear); renderCatalog(); return; }
+    const md = e.target.closest("[data-cat-model]");
+    if (md) { CAT.model = md.dataset.catModel; renderCatalog(); $(".parts-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    const og = e.target.closest("[data-origin]"); if (og) { CAT.origin = og.dataset.origin; renderCatalog(); return; }
+    const gp = e.target.closest("[data-group]"); if (gp) { CAT.group = gp.dataset.group; CAT.hover = null; renderCatalog(); return; }
+    const hp = e.target.closest("[data-hpart]");
+    if (hp) { const id = hp.dataset.hpart, part = REF.parts.parts.find((p) => p.id === id); if (part) CAT.group = part.g; CAT.hover = CAT.hover === id ? null : id; renderCatalog(); }
+  });
+  // From a case: check the VIN against the reported make, open the parts reference on the case's car.
+  const VINCHK = {};
+  async function caseVinCheck(c) {
+    const vin = String(c.vehicle?.vin || "").toUpperCase();
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin) || VINCHK[vin]) return;
+    VINCHK[vin] = { busy: true };
+    try { VINCHK[vin] = await api(`/api/vehicles/decode/${vin}`); } catch { VINCHK[vin] = { error: true }; }
+    if (current?.id === c.id && tab === "overview") renderPane();
+  }
+  function caseVinLine(c) {
+    const vin = String(c.vehicle?.vin || "").toUpperCase(), r = VINCHK[vin];
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) return "";
+    if (!r) return `<button class="btn small" data-vincheck="1">${t("vinCheck")}</button>`;
+    if (r.busy) return `<span class="note">…</span>`;
+    if (r.error) return `<span class="badge-bad">${t("vinFail")}</span>`;
+    // The make must match; a model year the VIN gives must match the report's year too.
+    // The model name is shown but not compared: names differ by market (Aurion / Camry, Sunny / Versa).
+    const sameMake = !!brandOf(r.make) && brandOf(r.make) === brandOf(c.vehicle?.make);
+    const yearOff = sameMake && r.year && c.vehicle?.year && String(r.year) !== String(c.vehicle.year);
+    const cls = sameMake && !yearOff ? "badge-ok" : "badge-bad";
+    const msg = !sameMake ? "⚠ " + t("vinMismatch") : yearOff ? "⚠ " + L(["سنة الصنع في الرقم تختلف عن البلاغ", "The model year in the VIN differs from the report"]) : "✓ " + t("vinMatch");
+    return `<span class="${cls}">${msg}</span><br><small class="muted">NHTSA: ${esc([r.make, r.model, r.year].filter(Boolean).join(" "))}</small>`;
+  }
+  $("#case").addEventListener("click", (e) => {
+    if (e.target.closest("[data-vincheck]")) { caseVinCheck(current); renderPane(); return; }
+    const oc = e.target.closest("[data-opencat]");
+    if (oc) { const b = brandOf(current.vehicle?.make); openCatalogFor(b?.slug, current.vehicle?.model, current.vehicle?.year); }
+  });
+  loadRef().then(() => { if (current && mode === "cases" && tab === "overview") renderPane(); });
 
   /* ---------- boot ---------- */
   async function boot() {

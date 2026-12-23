@@ -232,3 +232,48 @@ html[dir=ltr] .toast { transform: translateX(-50%); }
   .report { border: 0; padding: 0; max-width: none; }
   body { background: #fff; }
 }
+
+/* ---------- vehicles and parts reference ---------- */
+.modes { display: flex; gap: 4px; margin: 0 16px 10px; padding: 4px; border-radius: 11px; background: rgba(255,255,255,.07); }
+.modes button { flex: 1; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.7); }
+.modes button.on { background: #fff; color: var(--navy); }
+.catalog { padding: 24px; max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+.cat-head h1 { font-size: 22px; }
+.logo { width: 44px; height: 30px; object-fit: contain; flex: none; }
+.logo.lg { width: 84px; height: 56px; }
+.vin-form { display: flex; gap: 8px; margin-top: 4px; }
+.vin-form .in { flex: 1; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+.vin-res { display: flex; gap: 18px; align-items: flex-start; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.vin-res h2 { font-size: 18px; }
+.grow { flex: 1; min-width: 0; }
+.row-actions { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.cat-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.cat-grid > :only-child { grid-column: 1 / -1; }
+.cat-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-tools .in { flex: 1; min-width: 160px; }
+.seg.wrap { flex-wrap: wrap; }
+.brand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 470px; overflow: auto; padding: 2px; }
+.brand-tile { display: grid; justify-items: center; gap: 4px; padding: 12px 6px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.brand-tile:hover { border-color: #c5d3ce; }
+.brand-tile.on { border-color: var(--green); box-shadow: 0 0 0 2px rgba(0,108,53,.18); }
+.brand-tile b { font-size: 12.5px; line-height: 1.2; text-align: center; }
+.brand-tile small { font-size: 10.5px; color: var(--muted); min-height: 1em; }
+.bp-head { display: flex; gap: 14px; align-items: center; }
+.bp-head h2 { font-size: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip.on { background: var(--green); color: #fff; border-color: var(--green); }
+.pp-layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; margin-top: 14px; align-items: start; }
+.carsvg.mini { max-width: 220px; position: sticky; top: 12px; }
+.carsvg.mini .part { fill: #dfe7e4; }
+.carsvg.mini .part.grp { fill: #9fd3b6; }
+.carsvg.mini .part.sel { fill: var(--green); }
+.parts-table tr[data-hpart] { cursor: pointer; }
+.tag.adas { background: #fff4dc; color: #7a5300; border: 1px solid #f0dcae; }
+.tag.op-replace { background: #fdecee; color: #a3242d; }
+.tag.op-repair { background: #eaf5ef; color: #0d5c33; }
+.tag.op-paint { background: #eef0fb; color: #3a3f8f; }
+.tag.op-calibrate, .tag.op-align { background: #f3f0e6; color: #5c4b1e; }
+.veh-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.card h3 .btn.small { margin-inline-start: auto; }
+.sources p + p { margin-top: 4px; }
+@media (max-width: 900px) { .cat-grid, .pp-layout { grid-template-columns: 1fr; } .carsvg.mini { position: static; margin: 0 auto; } .vin-res { flex-direction: column; } }

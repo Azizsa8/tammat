@@ -27,7 +27,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { assist } from "./assist.js";
+import { vehicles } from "./vehicles.js";
 
+const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return "\u0000"; } }; // a bad %-sequence fails validation downstream
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8080);
 const DATA = process.env.DATA_DIR || path.join(ROOT, "data");
@@ -344,7 +346,7 @@ async function api(req, res, parts) {
   // Camera assistant (vision + voice) for the driver apps: open like the report upload, rate-limited in assist.js.
   if (resource === "assist") return assist(req, res, id, { send, readBody });
 
-  if (!["cases", "stream", "claims", "tow"].includes(resource)) return send(res, 404, { error: "not found" });
+  if (!["cases", "stream", "claims", "tow", "vehicles"].includes(resource)) return send(res, 404, { error: "not found" });
   if (id && !ID_RE.test(id)) return send(res, 400, { error: "bad id" });
 
   // Driver side: open, size-capped, idempotent.
@@ -457,6 +459,9 @@ async function api(req, res, parts) {
 
   const role = staff(req);
   if (!role) return send(res, 401, { error: "sign in" });
+
+  // Vehicle data (NHTSA vPIC): evaluators and the claims desk.
+  if (resource === "vehicles") return role === "tow" ? send(res, 403, { error: "not for tow operators" }) : vehicles(req, res, id, safeDecode(sub || ""), { send });
 
   if (resource === "stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
