@@ -49,32 +49,59 @@ export function najm(ctx) {
 
   // Driver lookups are open, so they are limited three ways:
   // - per address: 400 requests per 15 minutes, and at most 15 different plates an hour;
-  // - per plate, across every address: after 10 wrong VINs in 24 hours the plate is locked for the
-  //   rest of that day, so a VIN can't be guessed by spreading attempts over many addresses;
-  // - overall: 3000 lookups a minute.
+  // - wrong VINs for a real issued plate: 10 a day from one address stops that address asking about
+  //   that plate; 200 a day from all addresses together locks the plate for the day. A full VIN's
+  //   serial alone is about a million possibilities, so 200 tries barely dent it, while one person
+  //   can't block a driver's notification with a handful of wrong guesses;
+  // - overall: 3000 lookups a minute, counting only requests that passed the per-address limits.
   // Old entries are dropped one at a time (oldest first), never by clearing the whole table.
   const hits = new Map();   // ip -> request times
   const plates = new Map(); // ip -> Map(plate key -> last asked)
-  const fails = new Map();  // plate key -> wrong-VIN times
+  const fails = new Map();  // plate key, and "plate|ip" -> wrong-VIN times
   let global = [];
   const MAX_IPS = 5000, MAX_FAIL_KEYS = 20000;
   const trim = (map, max) => { while (map.size > max) map.delete(map.keys().next().value); };
   function limited(req, keys) {
     const ip = String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?").slice(0, 64), now = Date.now();
-    global = global.filter((t) => now - t < 60_000); global.push(now);
     const a = (hits.get(ip) || []).filter((t) => now - t < 900_000); a.push(now);
     hits.delete(ip); hits.set(ip, a); trim(hits, MAX_IPS);
     const seen = plates.get(ip) || new Map();
     for (const [k, t] of seen) if (now - t > 3_600_000) seen.delete(k);
     for (const k of keys) if (k) seen.set(k, now);
     plates.delete(ip); plates.set(ip, seen); trim(plates, MAX_IPS);
-    return global.length > 3000 || a.length > 400 || seen.size > 15;
+    if (a.length > 400 || seen.size > 15) return true; // one noisy address doesn't use up everyone's share
+    global = global.filter((t) => now - t < 60_000);
+    if (global.length >= 3000) return true;
+    global.push(now); return false;
   }
+  const ipOf = (req) => String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?").slice(0, 64);
   const recentFails = (key) => (fails.get(key) || []).filter((t) => Date.now() - t < 86_400_000);
-  const locked = (key) => recentFails(key).length >= 10;
-  function failed(key) {
-    const f = recentFails(key); f.push(Date.now());
-    fails.delete(key); fails.set(key, f); trim(fails, MAX_FAIL_KEYS);
+  const locked = (key, ip) => recentFails(key).length >= 200 || recentFails(key + "|" + ip).length >= 10;
+  function failed(key, ip) {
+    for (const k of [key, key + "|" + ip]) {
+      const f = recentFails(k); f.push(Date.now());
+      fails.delete(k); fails.set(k, f);
+    }
+    trim(fails, MAX_FAIL_KEYS);
+  }
+
+  // Photos are tagged by party slot, and the officer can remove a party from the middle of the list,
+  // which moves everyone after it up one slot. The tags must follow the people, or one driver's licence
+  // photo would land on another driver's case. Removing one party: find which one went (the rest keep
+  // their plates in order) and shift the tags. Anything else that shrinks the list, or a removal we
+  // can't pin down: drop every tag, so a document photo goes to nobody until the officer tags it again.
+  function retag(photos, before, after) {
+    if (after.length >= before.length) return photos;
+    const keys = (ps) => ps.map((x) => x.plate.key).join("|");
+    let gone = -1;
+    if (after.length === before.length - 1)
+      for (let i = 0; i < before.length; i++) if (keys(before.filter((_, j) => j !== i)) === keys(after)) gone = gone === -1 ? i : -2; // -2: more than one fits
+    if (gone < 0) gone = -1;
+    return photos.map((ph) => {
+      if (ph.party == null) return ph;
+      if (gone < 0 || ph.party === gone) return { ...ph, party: null };
+      return ph.party > gone ? { ...ph, party: ph.party - 1 } : ph;
+    });
   }
 
   // What the officer fills in. Unknown fields are dropped; nothing here is trusted for display without escaping.
@@ -186,9 +213,9 @@ export function najm(ctx) {
     };
   }
   // The issued parties whose plate and full VIN both match this car. Never the plate alone.
-  function matches(plate, vin) {
+  function matches(plate, vin, ip) {
     const key = plateKey(plate?.letters, plate?.digits), v = vinOf(vin), out = [];
-    if (!key || v.length !== 17 || locked(key)) return out;
+    if (!key || v.length !== 17 || locked(key, ip)) return out;
     let wrong = false;
     for (const a of accidents.values()) {
       if (a.status !== "issued") continue;
@@ -197,7 +224,7 @@ export function najm(ctx) {
         if (vinOf(p.vehicle.vin) === v) out.push({ a, p }); else wrong = true;
       }
     }
-    if (wrong && !out.length) failed(key); // a real issued plate with the wrong VIN: counted against the plate
+    if (wrong && !out.length) failed(key, ip); // a real issued plate with the wrong VIN
     return out;
   }
   const devHash = (k) => (typeof k === "string" && /^[a-f0-9]{64}$/.test(k) ? sha256(k) : null);
@@ -214,14 +241,14 @@ export function najm(ctx) {
       if (!dh) return send(res, 400, { error: "device key required" });
       if (id === "inbox") {
         const cars = (Array.isArray(b.vehicles) ? b.vehicles : []).slice(0, 5);
-        const found = cars.flatMap((v) => matches(v.plate, v.vin)).map(({ a, p }) => ({
+        const found = cars.flatMap((v) => matches(v.plate, v.vin, ipOf(req))).map(({ a, p }) => ({
           accidentId: a.id, caseId: p.caseId, najmRef: a.najmRef, issuedAt: a.issuedAt, when: a.when, address: a.where.address,
           plate: { letters: p.plate.letters, digits: p.plate.digits }, opened: !!cache.get(p.caseId)?.deviceTokenHashes?.includes(dh),
         }));
         return send(res, 200, { accidents: found });
       }
       if (id === "open") {
-        const hit = matches(b.plate, b.vin).find(({ a }) => a.id === b.accidentId);
+        const hit = matches(b.plate, b.vin, ipOf(req)).find(({ a }) => a.id === b.accidentId);
         if (!hit) return send(res, 404, { error: "no Najm report for this car" });
         const c = await withLock(hit.p.caseId, async () => {
           const cur = cache.get(hit.p.caseId);
@@ -258,7 +285,7 @@ export function najm(ctx) {
         const cur = accidents.get(id);
         if (cur.status !== "draft") throw Object.assign(new Error("an issued report can't be changed"), { code: 409 });
         const next = { ...cur, ...normalise(b, cur), updatedAt: nowIso() };
-        next.photos = cur.photos.map((ph) => (ph.party != null && ph.party >= next.parties.length ? { ...ph, party: null } : ph));
+        next.photos = retag(cur.photos, cur.parties, next.parties);
         await store(next); return next;
       });
       return send(res, 200, a);
@@ -321,7 +348,8 @@ export function najm(ctx) {
     const a = accidents.get(c.accidentId);
     if (!a) return send(res, 404, { error: "no Najm report" });
     if (!pid) return send(res, 200, driverReport(a, c.partyIndex));
-    if (!/^najm[0-9]{1,2}$/.test(pid) || !c.shots.some((s) => s.id === pid)) return send(res, 404, { error: "no photo" });
+    const shot = /^najm[0-9]{1,2}$/.test(pid) && c.shots.find((s) => s.id === pid);
+    if (!shot || (shot.cat === "document" && shot.party !== c.partyIndex)) return send(res, 404, { error: "no photo" });
     const buf = await fsp.readFile(path.join(caseDir(c.id), "photos", pid + ".jpg"));
     return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" });
   }
