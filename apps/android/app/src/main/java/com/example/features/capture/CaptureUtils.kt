@@ -121,3 +121,24 @@ fun loadThumbnailBitmap(filePath: String?, maxDim: Int = 220): Bitmap? {
     BitmapFactory.decodeFile(filePath, BitmapFactory.Options().apply { inSampleSize = sample })
   }.getOrNull()
 }
+
+/**
+ * A small upright JPEG of a camera frame for the voice assistant to look at (Gemini Live
+ * video input). Null when the frame can't be converted; the caller just skips that frame.
+ */
+fun imageProxyToSmallJpeg(proxy: ImageProxy, maxSide: Int = 640, quality: Int = 60): ByteArray? =
+  runCatching {
+    val src = proxy.toBitmap()
+    val scale = maxSide.toFloat() / max(src.width, src.height)
+    val m = Matrix().apply {
+      if (scale < 1f) postScale(scale, scale)
+      postRotate(proxy.imageInfo.rotationDegrees.toFloat())
+    }
+    val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    ByteArrayOutputStream().use { b ->
+      out.compress(Bitmap.CompressFormat.JPEG, quality, b)
+      if (out !== src) out.recycle()
+      src.recycle()
+      b.toByteArray()
+    }
+  }.getOrNull()

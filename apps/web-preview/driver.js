@@ -188,7 +188,7 @@ function renderOv(quiet) {
   if (quiet && host.querySelector(".scroll")) host.querySelector(".scroll").scrollTop = top;
   afterOv();
 }
-function afterOv() { bindSketch(); bindCompare(); const chat = $("#chatEnd"); chat?.scrollIntoView({ block: "end" }); }
+function afterOv() { bindSketch(); bindCompare(); towMapMount(); const chat = $("#chatEnd"); chat?.scrollIntoView({ block: "end" }); }
 const backBtn = (a = "closeOv", label = L("رجوع", "Back")) => `<button class="cbtn flat press" data-a="${a}" aria-label="${label}">${icon(TM.back())}</button>`;
 const closeBtn = (a = "closeOv") => `<button class="cbtn flat press" data-a="${a}" aria-label="${L("إغلاق", "Close")}">${icon("x")}</button>`;
 
@@ -676,6 +676,7 @@ function caseView() {
       <div class="steps">${Array.from({ length: 9 }, (_, i) => `<b class="${i < s.step ? "on" : ""}"></b>`).join("")}</div>
       <p class="small">${pick(TM.nextStepText(c))}</p>
     </div>
+    ${towPanel(c)}
     ${claimPanel(c)}
     ${casePanel(c)}
     <div class="seg full" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${V.caseTab === k ? "on" : ""}" data-a="caseTab" data-v="${k}" aria-selected="${V.caseTab === k}">${pick(l)}${k === "messages" && unreadMsgs ? ` <span class="tag bad num" style="height:18px;padding:0 6px">${unreadMsgs}</span>` : ""}</button>`).join("")}</div>
@@ -925,7 +926,8 @@ const A = {
   resetDemo: () => TM.sheet(`<h2 class="h-head" style="text-align:center">${L("إعادة بيانات التجربة؟", "Reset demo data?")}</h2><p class="small" style="text-align:center;margin:8px 0 16px">${L("تُحذف البلاغات والصور التي أضفتها، وتعود الحالات الأولية.", "Reports and photos you added are removed and the initial cases return.")}</p><button class="btn danger press" data-a="doReset" data-close>${L("إعادة البيانات", "Reset data")}</button><button class="txt press" data-close style="width:100%;margin-top:6px">${L("إلغاء", "Cancel")}</button>`),
   doReset: async () => { D = null; saveDraft(); await TM.reset(); V.tab = "home"; render(); TM.toast(L("أُعيدت البيانات الأولية", "Demo data restored")); },
   najm: () => TM.sheet(`<h2 class="h-head" style="text-align:center">${L("الاتصال بنجم", "Call Najm")}</h2><a class="opt press" href="tel:920000560">${icon("phone")}<span class="num">920000560</span></a><p class="cap" style="text-align:center;margin-top:10px">${L("إن لم يبدأ الاتصال، اطلب الرقم يدويًا.", "If the call doesn't start, dial the number manually.")}</p>`),
-  tow: () => TM.sheet(`<h2 class="h-title">${L("طلب سطحة", "Tow request")}</h2><p class="small" style="margin:8px 0 16px">${L("نجهّز طلب نقل للمركبة المختارة إلى أقرب مركز معتمد.", "We prepare a recovery request for the selected vehicle to the nearest approved centre.")}</p><div class="well row gap12" style="margin-bottom:16px"><div style="width:84px">${TM.carSide(selVehicle().color, "car-mini")}</div><div class="col"><b>${esc(vehName(selVehicle()))}</b><span class="cap num">${TM.plateLatin(selVehicle().letters, selVehicle().digits)}</span></div></div><button class="btn press" data-a="towConfirm" data-close>${icon("truck")}${L("تأكيد طلب السطحة", "Confirm tow request")}</button>`),
+  tow: () => { const rc = myCases().find((c) => centreOf(c.id)); if (rc) { A.openCase(rc.id); return towLive(towOf(rc)) ? null : setTimeout(() => A.towAsk(rc.id), 350); } return A.towPlaceholder(); },
+  towPlaceholder: () => TM.sheet(`<h2 class="h-title">${L("طلب سطحة", "Tow request")}</h2><p class="small" style="margin:8px 0 16px">${L("نجهّز طلب نقل للمركبة المختارة إلى أقرب مركز معتمد.", "We prepare a recovery request for the selected vehicle to the nearest approved centre.")}</p><div class="well row gap12" style="margin-bottom:16px"><div style="width:84px">${TM.carSide(selVehicle().color, "car-mini")}</div><div class="col"><b>${esc(vehName(selVehicle()))}</b><span class="cap num">${TM.plateLatin(selVehicle().letters, selVehicle().digits)}</span></div></div><button class="btn press" data-a="towConfirm" data-close>${icon("truck")}${L("تأكيد طلب السطحة", "Confirm tow request")}</button>`),
   towConfirm: () => TM.toast(L("حُفظ طلب السطحة. سيتواصل معك المزوّد.", "Tow request saved. The provider will contact you.")),
   docs: () => TM.sheet(`<h2 class="h-title" style="margin-bottom:8px">${L("المستندات المحفوظة", "Saved documents")}</h2>${[["shield", ["وثيقة التأمين الشامل", "Comprehensive insurance policy"]], ["doc", ["استمارة المركبة", "Vehicle registration"]], ["fingerprint", ["بيان أدلة الحالة النشطة", "Active case evidence manifest"]]].map(([i, l]) => `<div class="opt">${icon(i)}<span class="grow">${pick(l)}</span>${TM.truthTag("official")}</div>`).join("")}`),
   emergency: () => TM.sheet(`<h2 class="h-head" style="text-align:center">${L("أرقام الطوارئ", "Emergency numbers")}</h2><p class="cap" style="text-align:center;margin-bottom:4px">${L("اضغط للاتصال بالجهة المناسبة", "Tap to call the right service")}</p>${TM.EMERGENCY.map(([n, ar, en]) => `<a class="opt press" href="tel:${n}"><span style="color:var(--danger)">${icon("phone")}</span>${L(ar, en)}</a>`).join("")}`),
@@ -1018,6 +1020,11 @@ function takeClaim(caseId, view) {
     const body = `${TM.sar(q.totals.total)} · ${c?.ref || ""}`;
     TM.notify(caseId, title, [body, body]); TM.save(); TM.toast(pick(title), "bell"); TM.vib(30);
   }
+  const pt = prev?.tow, nt = view.tow;
+  if (nt && nt.status !== pt?.status && nt.status !== "requested" && nt.status !== "cancelled") {
+    const txt = TOW_TEXT[nt.status], who = nt.operator ? `${nt.operator.name}${nt.operator.plate ? " · " + nt.operator.plate : ""}` : (c?.ref || "");
+    TM.notify(caseId, txt, [who, who]); TM.save(); TM.toast(pick(txt), "truck"); TM.vib(30);
+  }
   const fresh = (view.messages || []).filter((m) => m.from === "insurer" && !(prev?.messages || []).some((p) => p.id === m.id));
   if (prev && fresh.length) { const m = fresh.at(-1).text; TM.notify(caseId, ["رسالة من شركة التأمين", "Message from your insurer"], [m, m]); TM.save(); TM.toast(L("رسالة من شركة التأمين", "Message from your insurer"), "bell"); }
 }
@@ -1028,7 +1035,14 @@ async function pollClaims() {
   try {
     for (const c of myCases()) {
       if (!centreOf(c.id)) continue;
-      try { const v = await centreCall(c.id, "driver"); if (v && JSON.stringify(v) !== JSON.stringify(CLAIMS[c.id])) { takeClaim(c.id, v); changed = true; } } catch {}
+      try {
+        const v = await centreCall(c.id, "driver"); if (!v || JSON.stringify(v) === JSON.stringify(CLAIMS[c.id])) continue;
+        // Only the truck moved: move it on the open map, no repaint.
+        const strip = (x) => JSON.stringify({ ...x, tow: x?.tow ? { ...x.tow, truck: null, eta: null, updatedAt: null } : null });
+        const onlyMoved = CLAIMS[c.id] && strip(v) === strip(CLAIMS[c.id]);
+        takeClaim(c.id, v);
+        if (!(onlyMoved && towNudge(c.id, v.tow))) changed = true;
+      } catch {}
     }
   } finally { claimPolling = false; }
   // Never repaint under an open sheet, the camera or the report flow.
@@ -1107,7 +1121,118 @@ const QA = {
         catch { e.currentTarget.disabled = false; TM.toast(L("تعذّر الإرسال. تحقق من الإنترنت", "Couldn't send. Check your connection"), "alert"); } }; });
   },
 };
-Object.assign(A, WSA, QA);
+/* ================= tow: request a truck, follow it live ================= */
+// The tow operator's app (tammat-evaluator.wasm.ink/tow/) sees the request at once, accepts it
+// and sends the truck's position. This browser reads it with the case's upload secret.
+const TOW_STEPS = ["requested", "accepted", "en_route", "at_pickup", "loaded", "delivering", "delivered"];
+const TOW_TEXT = {
+  requested: ["وصل طلبك للسطحات القريبة", "Your request reached nearby tow trucks"],
+  accepted: ["سطحة قبلت طلبك", "A tow truck accepted your request"],
+  en_route: ["السطحة في الطريق لك", "The tow truck is on its way to you"],
+  at_pickup: ["السطحة وصلت عندك", "The tow truck has arrived"],
+  loaded: ["سيارتك على السطحة", "Your car is on the truck"],
+  delivering: ["سيارتك في الطريق", "Your car is on its way"],
+  delivered: ["وصلت سيارتك", "Your car has arrived"],
+  cancelled: ["ألغيت طلب السطحة", "You cancelled the tow"],
+};
+const towOf = (c) => CLAIMS[c.id]?.tow || null;
+const towLive = (t) => t && !["delivered", "cancelled"].includes(t.status);
+const towDrop = (t) => t?.dropoff?.kind === "workshop" ? t.dropoff.name : L("مركز تمّت للتقييم", "Tammat evaluation centre");
+function towPanel(c) {
+  if (!centreOf(c.id)) return "";
+  const t = towOf(c);
+  if (!t || t.status === "cancelled") return `<div class="card row gap16"><span class="nicon">${icon("truck", "i22")}</span><span class="col grow gap4"><b>${L("تحتاج سطحة؟", "Need a tow truck?")}</b>
+    <span class="small">${L("نرسل طلبك لسطحات قريبة وتتابع وصولها على الخريطة.", "We send your request to nearby trucks and you follow it on the map.")}</span></span>
+    <button class="btn sm press" data-a="towAsk" data-v="${c.id}">${L("اطلب", "Request")}</button></div>`;
+  const i = TOW_STEPS.indexOf(t.status), op = t.operator;
+  return `<div class="card col gap12 ${t.status === "requested" ? "needs-panel" : ""}">
+    <div class="row between"><h2 class="h-head">${L("السطحة", "Tow truck")}</h2><span class="tag ${t.status === "delivered" ? "ok" : "info"}"><span class="dot"></span>${pick(TOW_TEXT[t.status])}</span></div>
+    <div class="steps">${TOW_STEPS.slice(1).map((s, k) => `<b class="${k < i ? "on" : ""}"></b>`).join("")}</div>
+    ${towLive(t) && t.status !== "requested" ? `<div id="towMap" data-case="${c.id}" style="height:190px;border-radius:16px;overflow:hidden;background:var(--bg2)"></div>` : ""}
+    ${t.status === "requested" ? `<p class="small">${L("أول سطحة تقبل الطلب تظهر هنا مع موقعها.", "The first truck to accept shows here with its position.")}</p>` : ""}
+    ${op ? `<div class="row gap12">${icon("truck", "i22")}<span class="col grow"><b>${esc(op.name)}</b><span class="cap num">${esc(op.plate || "")}</span></span>
+      ${t.eta != null && towLive(t) ? `<span class="col" style="align-items:center"><b class="num" id="towEta" style="font-size:22px">${t.eta}</b><span class="cap">${L("دقيقة", "min")}</span></span>` : ""}
+      ${op.phone && towLive(t) ? `<a class="btn sm ghost press" href="tel:${esc(op.phone)}">${L("اتصال", "Call")}</a>` : ""}</div>` : ""}
+    <div class="row gap8 small">${icon("pin", "i18")}<span>${L("التسليم", "Drop-off")}: <b>${esc(towDrop(t))}</b></span></div>
+    ${["requested", "accepted", "en_route", "at_pickup"].includes(t.status) ? `<button class="btn ghost sm press" data-a="towCancel" data-v="${c.id}">${L("إلغاء الطلب", "Cancel the request")}</button>` : ""}
+  </div>`;
+}
+// Leaflet is loaded only when a truck is on the way (OpenStreetMap tiles).
+let leafletP = null;
+function loadLeaflet() {
+  if (window.L?.map) return Promise.resolve(window.L);
+  return leafletP || (leafletP = new Promise((ok, no) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="; css.crossOrigin = ""; document.head.append(css);
+    const s = document.createElement("script"); s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+    s.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="; s.crossOrigin = ""; s.onload = () => ok(window.L); s.onerror = () => { leafletP = null; no(); };
+    document.head.append(s);
+  }));
+}
+const TOWMAP = { map: null, el: null, truck: null };
+async function towMapMount() {
+  const el = document.getElementById("towMap"); if (!el) { TOWMAP.map = null; TOWMAP.el = null; return; }
+  const t = towOf(TM.case(el.dataset.case)); if (!t) return;
+  let Lf; try { Lf = await loadLeaflet(); } catch { el.innerHTML = `<p class="small" style="padding:12px">${L("الخريطة غير متاحة الآن.", "The map is not available right now.")}</p>`; return; }
+  if (!el.isConnected) return;
+  const dot = (bg, size) => Lf.divIcon({ className: "", html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${bg};border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35)"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+  const m = Lf.map(el, { zoomControl: false, attributionControl: true });
+  Lf.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+  const pts = [[t.pickup.lat, t.pickup.lng]];
+  Lf.marker(pts[0], { icon: dot("#0a7c4a", 18) }).addTo(m);
+  if (["loaded", "delivering"].includes(t.status)) { pts.push([t.dropoff.lat, t.dropoff.lng]); Lf.marker(pts[1], { icon: dot("#2b6fd6", 18) }).addTo(m); }
+  TOWMAP.truck = t.truck ? Lf.marker([t.truck.lat, t.truck.lng], { icon: dot("#ffb300", 24), zIndexOffset: 1000 }).addTo(m) : null;
+  if (t.truck) pts.push([t.truck.lat, t.truck.lng]);
+  if (pts.length > 1) m.fitBounds(pts, { padding: [28, 28], maxZoom: 15 }); else m.setView(pts[0], 14);
+  TOWMAP.map = m; TOWMAP.el = el; TOWMAP.L = Lf;
+}
+// A position-only change moves the truck on the open map instead of repainting the screen.
+function towNudge(caseId, t) {
+  if (!TOWMAP.map || !TOWMAP.el?.isConnected || TOWMAP.el.dataset.case !== caseId || !t?.truck) return false;
+  const ll = [t.truck.lat, t.truck.lng];
+  if (TOWMAP.truck) TOWMAP.truck.setLatLng(ll); else return false;
+  const e = document.getElementById("towEta"); if (e && t.eta != null) e.textContent = t.eta;
+  if (!TOWMAP.map.getBounds().pad(-0.1).contains(ll)) TOWMAP.map.panTo(ll);
+  return true;
+}
+function towHere() {
+  return new Promise((ok) => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+const TOWA = {
+  towAsk: async (id) => {
+    const c = TM.case(id); if (!c) return;
+    const q = CLAIMS[id]?.quotes?.at(-1);
+    await TM.loadWorkshops();
+    const shop = q?.status === "approved" && q.workshop?.id ? TM.WS.byId?.[q.workshop.id] : null;
+    TM.sheet(`<h2 class="h-title">${L("طلب سطحة", "Request a tow truck")}</h2>
+      <p class="small" style="margin:8px 0 14px">${L("نستخدم موقعك الحالي للاستلام. لا تقف في مسار السيارات وأنت تنتظر.", "We use your current location for pickup. Wait away from moving traffic.")}</p>
+      <div class="well row gap12" style="margin-bottom:12px"><div style="width:84px">${TM.carSide(TM.vehicle(c).color, "car-mini")}</div><div class="col"><b>${esc(vehName(TM.vehicle(c)))}</b><span class="cap">${c.ref}</span></div></div>
+      <span class="cap">${L("وين تروح السيارة؟", "Where should the car go?")}</span>
+      <label class="opt"><input type="radio" name="towTo" value="centre" checked><span class="grow">${L("مركز تمّت للتقييم", "Tammat evaluation centre")}</span></label>
+      ${shop ? `<label class="opt"><input type="radio" name="towTo" value="workshop"><span class="grow">${esc(shop.name)} <span class="cap">${L("الورشة المعتمدة في العرض", "Workshop in your approved quote")}</span></span></label>` : ""}
+      <div class="col gap8" style="margin-top:16px"><button class="btn press" id="towGo">${icon("truck")}${L("أرسل الطلب", "Send the request")}</button><button class="btn ghost press" data-close>${L("رجوع", "Back")}</button></div>`,
+      (el, close) => { el.querySelector("#towGo").onclick = async (e) => {
+        const b = e.currentTarget; b.disabled = true; b.textContent = L("نحدد موقعك…", "Finding your location…");
+        const here = await towHere();
+        // No location permission: the case's accident location, or a demo point in Riyadh.
+        const pickup = here || (c.lat != null ? { lat: c.lat, lng: c.lng } : { lat: 24.7136, lng: 46.6753 });
+        const to = el.querySelector("input[name=towTo]:checked")?.value;
+        const body = { pickup: { ...pickup, address: c.address || pick(c.location) || "" } };
+        if (to === "workshop" && shop) body.dropoff = { kind: "workshop", name: shop.name, lat: shop.lat, lng: shop.lng };
+        try { takeClaim(id, await centreCall(id, "tow", body)); close(); TM.vib(20); TM.toast(L("وصل طلبك للسطحات القريبة", "Your request reached nearby tow trucks"), "truck"); renderOv(true); }
+        catch (err) { b.disabled = false; b.textContent = L("أرسل الطلب", "Send the request"); TM.toast(err.status === 409 ? L("فيه سطحة في الطريق لك", "A tow truck is already on its way") : L("تعذّر الإرسال. تحقق من الإنترنت", "Couldn't send. Check your connection"), "alert"); }
+      }; });
+  },
+  towCancel: (id) => TM.sheet(`<h2 class="h-title">${L("إلغاء طلب السطحة؟", "Cancel the tow request?")}</h2>
+      <div class="col gap8" style="margin-top:16px"><button class="btn danger press" id="tcGo">${L("نعم، ألغِ الطلب", "Yes, cancel it")}</button><button class="btn ghost press" data-close>${L("رجوع", "Back")}</button></div>`,
+      (el, close) => { el.querySelector("#tcGo").onclick = async (e) => { e.currentTarget.disabled = true;
+        try { takeClaim(id, await centreCall(id, "tow", { cancel: true })); TM.toast(L("ألغيت الطلب", "Request cancelled")); } catch { TM.toast(L("ما قدرنا نلغي الطلب، السيارة محمّلة", "Couldn't cancel: the car is already loaded"), "alert"); }
+        close(); renderOv(true); }; }),
+};
+Object.assign(A, WSA, QA, TOWA);
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (!f) return; if (el.tagName === "A" && !el.getAttribute("href")) e.preventDefault(); f(el.dataset.v, el, e);
@@ -1149,5 +1274,7 @@ TM.pwa();
 TM.loadWorkshops().then(() => { if (!V.ov) render(true); });
 TM.ready.then(() => { V._lastStates = Object.fromEntries(myCases().map((c) => [c.id, c.state])); render(); setTimeout(() => hide?.(), 1300); });
 setInterval(() => { if (!V.ov && !document.hidden) render(true); }, 60000);
-TM.ready.then(pollClaims); setInterval(pollClaims, 5000); document.addEventListener("visibilitychange", pollClaims); // keep relative times fresh
+TM.ready.then(pollClaims);
+// Every 5 s, or every 2 s while a tow truck is on the way, so the truck moves smoothly.
+let lastPoll = 0; setInterval(() => { const live = myCases().some((c) => towLive(towOf(c)) && towOf(c).status !== "requested"); if (live || Date.now() - lastPoll > 4900) { lastPoll = Date.now(); pollClaims(); } }, 2000); document.addEventListener("visibilitychange", pollClaims); // keep relative times fresh
 })();

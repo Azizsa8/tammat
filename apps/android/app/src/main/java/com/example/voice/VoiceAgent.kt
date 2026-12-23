@@ -23,6 +23,7 @@ import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
 import com.google.firebase.ai.type.FunctionResponsePart
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.InlineData
 import com.google.firebase.ai.type.LiveSession
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.ResponseModality
@@ -53,6 +54,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlin.coroutines.resume
+
+private const val FRAME_INTERVAL_MS = 1000L
 
 private const val TAG = "VoiceAgent"
 private const val LIVE_MODEL = "gemini-4-live"
@@ -108,6 +111,8 @@ class VoiceAgent(private val vm: TammatViewModel) {
   private var captureWatch: Job? = null
   private var statusTicker: Job? = null
   @Volatile private var lastOutputAt = 0L
+  @Volatile private var lastFrameAt = 0L
+  @Volatile private var cameraAnnounced = false
 
   private val detailsLock = Mutex()
   private var triage = TriageAnswers()
@@ -197,10 +202,36 @@ class VoiceAgent(private val vm: TammatViewModel) {
 
   fun setExpanded(expanded: Boolean) = _ui.update { it.copy(expanded = expanded) }
 
+  /** True when a conversation runs and the next frame is due: checked before encoding a JPEG. */
+  val wantsFrames: Boolean
+    get() = session != null && _ui.value.active && System.currentTimeMillis() - lastFrameAt >= FRAME_INTERVAL_MS
+
+  /**
+   * One frame from the capture screen (small upright JPEG). Gemini Live takes video as a
+   * stream of stills; one a second is enough to judge framing and keeps the upload light.
+   */
+  fun sendCameraFrame(jpeg: ByteArray) {
+    val s = session ?: return
+    if (!_ui.value.active) return
+    val now = System.currentTimeMillis()
+    if (now - lastFrameAt < FRAME_INTERVAL_MS) return
+    lastFrameAt = now
+    scope.launch {
+      runCatching {
+        if (!cameraAnnounced) {
+          cameraAnnounced = true
+          s.sendTextRealtime("[app] The camera is open and you now receive its live picture. Use what you see to guide the current shot.")
+        }
+        s.sendVideoRealtime(InlineData(jpeg, "image/jpeg"))
+      }.onFailure { Log.w(TAG, "camera frame not sent", it) }
+    }
+  }
+
   /** Tells the model what the driver can see, so it talks about the right screen. */
   fun onRouteChanged(route: String) {
     if (!_ui.value.active) return
     val onCamera = route.startsWith("report/capture")
+    if (!onCamera) cameraAnnounced = false
     _ui.update { it.copy(expanded = !onCamera) }
   }
 

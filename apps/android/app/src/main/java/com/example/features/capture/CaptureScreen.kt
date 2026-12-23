@@ -356,6 +356,8 @@ fun CaptureScreen(
                       val evaluated = CapturePlan.evaluateQualitySample(luma)
                       scope.launch { frameQuality = evaluated }
                     }
+                    // The voice assistant sees the camera while a conversation runs (about 1 fps).
+                    if (viewModel.voice.wantsFrames) imageProxyToSmallJpeg(proxy)?.let(viewModel.voice::sendCameraFrame)
                     proxy.close()
                   }
                   provider.unbindAll()
@@ -485,6 +487,7 @@ fun CaptureScreen(
                   val evaluated = CapturePlan.evaluateQualitySample(luma)
                   scope.launch { frameQuality = evaluated }
                 }
+                if (viewModel.voice.wantsFrames) imageProxyToSmallJpeg(proxy)?.let(viewModel.voice::sendCameraFrame)
                 proxy.close()
               }
               provider.unbindAll()
