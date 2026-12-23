@@ -274,10 +274,10 @@ export async function createCore({
       if (!c || !canSee(actor, c) || !["insurer", "driver"].includes(actor.type)) fail(404, "claim_not_found", "No audit log for this claim is visible to you.", "Ask the insurer for it.");
       // The insurer sees every entry in full. The driver sees every step and its hash, and the
       // details only of steps the driver, Najm or Core took (no supplier prices, no internal notes).
-      const entries = actor.type === "insurer" ? c.audit : c.audit.map(({ seq, at, actor: who, action, prevHash, hash, payload }) =>
-        ["driver", "najm", "core"].includes(who.type) ? { seq, at, actor: { type: who.type }, action, prevHash, hash, payload } : { seq, at, actor: { type: who.type }, action, details: "hidden" });
-      // Hashes of hidden steps are not sent: with the inputs known, a hash could be used to guess them.
-      // `intact` is checked here on the full log.
+      // The driver gets no hashes at all: a hash next to a hidden step could be used to guess its
+      // details. `intact` is checked here, on the full log.
+      const entries = actor.type === "insurer" ? c.audit : c.audit.map(({ seq, at, actor: who, action, payload }) =>
+        ["driver", "najm", "core"].includes(who.type) ? { seq, at, actor: { type: who.type }, action, payload } : { seq, at, actor: { type: who.type }, action, details: "hidden" });
       return { body: { claimId: c.id, intact: auditIntact(c), entries } };
     }
     if (a === "claims" && b && c2 === "actions" && d && m === "POST") {

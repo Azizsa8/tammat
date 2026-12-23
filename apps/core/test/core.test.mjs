@@ -320,5 +320,7 @@ test("a damaged orgs.json keeps the last good keys; hidden audit steps carry no 
   await writeFile(join(dir, "orgs.json"), good);
   const hidden = (await call(driverToken(claimId), "GET", `/v1/claims/${claimId}/audit`)).j.entries.find((e) => e.action === "rfq.quote");
   assert.equal(hidden.hash, undefined);
+  const all = JSON.stringify((await call(driverToken(claimId), "GET", `/v1/claims/${claimId}/audit`)).j);
+  for (const e of core.store.claims.get(claimId).audit) assert.ok(!all.includes(e.hash), "no audit hash reaches the driver");
   assert.equal(hidden.details, "hidden");
 });

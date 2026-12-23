@@ -32,17 +32,28 @@ export async function openStore(dir) {
   };
   // A lock shared across processes (the server and admin.mjs): an exclusively created file.
   // A lock older than 10 seconds is from a process that died and is removed.
+  // The lock file holds its owner's random token, and only that owner removes it. Taking over a
+  // stale lock renames it to a unique name first: rename is atomic, so only one process wins it.
   const withFileLock = async (name, fn) => {
-    const p = join(dir, `${name}.lock`);
+    const p = join(dir, `${name}.lock`), token = randomBytes(12).toString("hex");
     for (let i = 0; ; i++) {
-      try { const h = await open(p, "wx"); await h.close(); break; } catch (e) {
+      try { const h = await open(p, "wx"); await h.writeFile(token); await h.close(); break; } catch (e) {
         if (e.code !== "EEXIST") throw e;
-        try { if (Date.now() - (await stat(p)).mtimeMs > 10_000) await unlink(p).catch(() => {}); } catch {}
+        try {
+          if (Date.now() - (await stat(p)).mtimeMs > 10_000) {
+            const grave = `${p}.${token}.stale`;
+            await rename(p, grave);
+            await unlink(grave).catch(() => {});
+            continue;
+          }
+        } catch {}
         if (i > 250) throw new Error(`${name} is locked by another process`);
         await new Promise((r) => setTimeout(r, 20));
       }
     }
-    try { return await fn(); } finally { await unlink(p).catch(() => {}); }
+    const held = async () => { try { return (await readFile(p, "utf8")) === token; } catch { return false; } };
+    try { return await fn(held); }
+    finally { if (await held()) await unlink(p).catch(() => {}); }
   };
   const readLines = async (f) => {
     try { return (await readFile(join(dir, f), "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }

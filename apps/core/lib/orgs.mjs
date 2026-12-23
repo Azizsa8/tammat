@@ -23,23 +23,36 @@ function checkWebhookUrl(raw, allowLocal) {
 }
 
 export function orgRegistry(store, { allowLocalWebhooks = false } = {}) {
-  let orgs = [], mtime = 0;
+  // The list and the file time it was read at change together, never one without the other.
+  let snap = { orgs: [], mtime: 0 };
   // The admin tool (admin.mjs) writes orgs.json from another process. Re-read it when it changes,
   // so a rotated or disabled key stops working at once. A read error keeps the last good list.
+  // The reload runs under the same lock as changes, so it can't overwrite a newer list.
   const refresh = async () => {
-    const m = await store.mtime("orgs.json");
-    if (m === mtime) return;
-    try { orgs = await store.readJsonStrict("orgs.json", []); mtime = m; }
-    catch (e) { console.error("core: orgs.json could not be read; keeping the last good copy", e.message); }
+    if ((await store.mtime("orgs.json")) === snap.mtime) return;
+    await store.withLock("orgs", async () => {
+      const m = await store.mtime("orgs.json");
+      if (m === snap.mtime) return;
+      try { snap = { orgs: await store.readJsonStrict("orgs.json", []), mtime: m }; orgs = snap.orgs; }
+      catch (e) { console.error("core: orgs.json could not be read; keeping the last good copy", e.message); }
+    });
   };
-  // Every change: one at a time in this process and across processes, on a fresh read of the file.
-  const mutate = (fn) => store.withLock("orgs", () => store.withFileLock("orgs", async () => {
+  // Every change: one at a time in this process and across processes, made on a copy of a fresh
+  // read, written, and only then made current. If the lock was lost mid-change, nothing is kept.
+  const mutate = (fn) => store.withLock("orgs", () => store.withFileLock("orgs", async (held) => {
     const m = await store.mtime("orgs.json");
-    if (m !== mtime) { orgs = await store.readJsonStrict("orgs.json", []); mtime = m; }
-    const out = await fn();
-    mtime = await store.writeJson("orgs.json", orgs);
-    return out;
+    const base = m === snap.mtime ? snap.orgs : await store.readJsonStrict("orgs.json", []);
+    orgs = structuredClone(base);
+    try {
+      const out = await fn();
+      if (!(await held())) fail(503, "busy", "Another change to the organisation list got in first.", "Try again.");
+      const next = orgs, written = await store.writeJson("orgs.json", next);
+      snap = { orgs: next, mtime: written };
+      return out;
+    } finally { orgs = snap.orgs; }
   }));
+  // `orgs` is the working list: the current snapshot, or a copy while a change is being made.
+  let orgs = snap.orgs;
   const get = (id) => orgs.find((o) => o.id === id);
   return {
     load: refresh,
