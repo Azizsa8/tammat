@@ -20,6 +20,7 @@
 //   Tow operator (code):    GET  /api/tow                     open and own jobs
 //                          POST /api/tow/:id                 {action, operator, eta}
 //                          POST /api/tow/:id/position        {lat, lng, heading, eta}
+//   Workshop, parts supplier and the insurer's repair approval: see repair.js.
 import http from "node:http";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -29,6 +30,7 @@ import { fileURLToPath } from "node:url";
 import { assist } from "./assist.js";
 import { vehicles } from "./vehicles.js";
 import { najm } from "./najm.js";
+import { repair } from "./repair.js";
 
 const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return "\u0000"; } }; // a bad %-sequence fails validation downstream
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -42,6 +44,9 @@ const TOW_CODE = process.env.TOW_CODE || "";
 const TOW_PUBLIC = path.join(ROOT, "tow");
 const NAJM_CODE = process.env.NAJM_CODE || "";
 const NAJM_PUBLIC = path.join(ROOT, "najm");
+const WORKSHOP_PUBLIC = path.join(ROOT, "workshop");
+const SUPPLIER_PUBLIC = path.join(ROOT, "supplier");
+const PARTNER_ROLES = ["workshop", "supplier"];
 // Where a towed car goes when no workshop has been chosen yet: the evaluation centre (Riyadh).
 const CENTRE_SITE = { kind: "centre", name: "مركز تمّت للتقييم", nameEn: "Tammat evaluation centre", lat: 24.7743, lng: 46.7386 };
 // The tow job, step by step. "cancelled" can follow any step before loading.
@@ -95,7 +100,8 @@ function liveStream(res) {
 function broadcast(type, payload) {
   const msg = `event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`;
   // Tow operators get tow jobs only, never claim or evaluation details.
-  for (const res of clients) if (liveStream(res) && res.tmRole !== "tow") res.write(msg); // tow operators get pushTow only
+  // Workshops and parts suppliers get their own events only (repair.js), never other cases.
+  for (const res of clients) if (liveStream(res) && !["tow", ...PARTNER_ROLES].includes(res.tmRole)) res.write(msg); // tow operators get pushTow only
 }
 setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 25_000);
 
@@ -106,7 +112,8 @@ const sameHex = (a, b) => typeof a === "string" && typeof b === "string" && a.le
 // Evaluator sessions: random, server-side, 12 h, ended on sign-out. Stored as hashes.
 const SESSION_MS = 12 * 3600 * 1000;
 const sessions = new Map(); // sha256(token) -> { exp, role }
-const COOKIE = { evaluator: "tm_eval", insurer: "tm_ins", tow: "tm_tow", najm: "tm_najm" };
+const COOKIE = { evaluator: "tm_eval", insurer: "tm_ins", tow: "tm_tow", najm: "tm_najm", workshop: "tm_ws", supplier: "tm_sup" };
+const ROLES = ["insurer", "tow", "najm", ...PARTNER_ROLES];
 function sessionToken(req, role) { return new RegExp(`(?:^|;\\s*)${COOKIE[role]}=([a-f0-9]{64})`).exec(req.headers.cookie || "")?.[1] || null; }
 function authed(req, role = "evaluator") {
   const tok = sessionToken(req, role);
@@ -117,7 +124,16 @@ function authed(req, role = "evaluator") {
 }
 // The operator id of a tow session: a job belongs to the session that accepted it.
 const towOp = (req) => { const tok = sessionToken(req, "tow"); return tok ? sessions.get(sha256(tok))?.op || null : null; };
-const staff = (req) => (authed(req, "evaluator") ? "evaluator" : authed(req, "insurer") ? "insurer" : authed(req, "tow") ? "tow" : authed(req, "najm") ? "najm" : null);
+// One browser may hold several portal sign-ins (all portals share this host). The portal a call is
+// for decides which one counts: the resource's own role first, or ?as= on the live stream.
+const RESOURCE_ROLE = { repairs: "workshop", rfqs: "supplier", claims: "insurer", partners: "insurer", tow: "tow", accidents: "najm" };
+function staff(req, resource) {
+  const want = RESOURCE_ROLE[resource] || (resource === "stream" ? new URL(req.url, "http://x").searchParams.get("as") : null);
+  if (want && ROLES.includes(want) && authed(req, want)) return want;
+  return ["evaluator", ...ROLES].find((r) => authed(req, r)) || null;
+}
+// The workshop or supplier a partner session belongs to.
+const sessOrg = (req, role) => { const tok = sessionToken(req, role); return tok ? sessions.get(sha256(tok)) || null : null; };
 setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v.exp < n) sessions.delete(k); for (const r of clients) liveStream(r); }, 600_000);
 
 // Sign-in attempts: 10 per address and 60 overall per 15 minutes. The port is bound to
@@ -233,6 +249,7 @@ function claimSummary(c) {
     quote: q ? { version: q.version, status: q.status, total: q.totals.total, insurerPays: q.totals.insurerPays } : null,
     estimate: c.evaluation?.totals?.total ?? null, najmRef: cl.liability?.najmRef || "",
     unread: cl.messages.filter((m) => m.from === "driver" && !m.read).length,
+    repair: R.repairSummary(c),
   };
 }
 // What the driver's phone may see: no internal notes, no other staff data.
@@ -244,6 +261,7 @@ function driverView(c) {
     quotes: cl.quotes.map(({ by, ...q }) => q),
     messages: cl.messages.map(({ read, ...m }) => m),
     tow: towView(c, true),
+    repair: R.driverRepair(c),
   };
 }
 const pushClaim = (c, by) => { broadcast("claim", { id: c.id, summary: claimSummary(c), by: str(by, 40) }); };
@@ -333,30 +351,37 @@ async function api(req, res, parts) {
   if (resource === "session" && m === "POST") {
     if (tooMany(req)) return send(res, 429, { error: "too many attempts, wait 15 minutes" });
     const { code, role: wanted, opKey } = await readJson(req);
-    const role = ["insurer", "tow", "najm"].includes(wanted) ? wanted : "evaluator";
-    const want = { insurer: INSURER_CODE, tow: TOW_CODE, najm: NAJM_CODE, evaluator: EVAL_CODE }[role];
-    const ok = want && typeof code === "string" && code.length === want.length &&
-      crypto.timingSafeEqual(Buffer.from(code), Buffer.from(want));
-    if (!ok) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
+    const role = ROLES.includes(wanted) ? wanted : "evaluator";
+    let acct = null;
+    if (PARTNER_ROLES.includes(role)) acct = await R.account(role, code);
+    else {
+      const want = { insurer: INSURER_CODE, tow: TOW_CODE, najm: NAJM_CODE, evaluator: EVAL_CODE }[role];
+      if (want && typeof code === "string" && code.length === want.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(want))) acct = {};
+    }
+    if (!acct) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
     const tok = crypto.randomBytes(32).toString("hex");
-    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role, op: role === "tow" ? (/^[a-f0-9]{64}$/.test(opKey || "") ? sha256("tow-op:" + opKey) : crypto.randomUUID()) : null });
-    return send(res, 200, { ok: true, role }, { "Set-Cookie": `${COOKIE[role]}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` });
+    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role, op: role === "tow" ? (/^[a-f0-9]{64}$/.test(opKey || "") ? sha256("tow-op:" + opKey) : crypto.randomUUID()) : null, org: acct.org || null, orgName: acct.orgName || "" });
+    return send(res, 200, { ok: true, role, org: acct.org || null, orgName: acct.orgName || "" }, { "Set-Cookie": `${COOKIE[role]}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` });
   }
   if (resource === "session" && m === "DELETE") {
     const asked = new URL(req.url, "http://x").searchParams.get("role");
-    const role = ["insurer", "tow", "najm"].includes(asked) ? asked : "evaluator";
+    const role = ROLES.includes(asked) ? asked : "evaluator";
     const tok = sessionToken(req, role); if (tok) sessions.delete(sha256(tok));
     for (const r of clients) liveStream(r); // a signed-out session's streams close now
     return send(res, 200, { ok: true }, { "Set-Cookie": `${COOKIE[role]}=; Path=/; Max-Age=0` });
   }
-  if (resource === "session" && m === "GET") return send(res, 200, { evaluator: authed(req, "evaluator"), insurer: authed(req, "insurer"), tow: authed(req, "tow"), najm: authed(req, "najm") });
+  if (resource === "session" && m === "GET") {
+    const out = Object.fromEntries(["evaluator", ...ROLES].map((r) => [r, authed(req, r)]));
+    for (const r of PARTNER_ROLES) if (out[r]) out[r + "Name"] = sessOrg(req, r)?.orgName || "";
+    return send(res, 200, out);
+  }
 
   // Camera assistant (vision + voice) for the driver apps: open like the report upload, rate-limited in assist.js.
   if (resource === "assist") return assist(req, res, id, { send, readBody });
 
   // Drivers find and open the accident Najm issued for their car (open, rate-limited in najm.js).
   if (resource === "najm") return N.route(req, res, parts, null);
-  if (!["cases", "stream", "claims", "tow", "vehicles", "accidents"].includes(resource)) return send(res, 404, { error: "not found" });
+  if (!["cases", "stream", "claims", "tow", "vehicles", "accidents", "repairs", "rfqs", "partners"].includes(resource)) return send(res, 404, { error: "not found" });
   if (id && !ID_RE.test(id)) return send(res, 400, { error: "bad id" });
 
   // Driver side: open, size-capped, idempotent.
@@ -468,23 +493,30 @@ async function api(req, res, parts) {
     return send(res, 405, { error: "method" });
   }
 
-  const role = staff(req);
+  const role = staff(req, resource);
   if (!role) return send(res, 401, { error: "sign in" });
 
   // Vehicle data (NHTSA vPIC): evaluators and the claims desk.
   // Najm officers work on accidents only; nobody else may open the officer routes.
   if (resource === "accidents") return N.route(req, res, parts, role);
   if (role === "najm") return send(res, 403, { error: "Najm officers see accidents only" });
-  if (resource === "vehicles") return role === "tow" ? send(res, 403, { error: "not for tow operators" }) : vehicles(req, res, id, safeDecode(sub || ""), { send });
+  if (resource === "vehicles") return ["tow", ...PARTNER_ROLES].includes(role) ? send(res, 403, { error: "not for tow operators" }) : vehicles(req, res, id, safeDecode(sub || ""), { send });
 
   if (resource === "stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write("retry: 3000\n\n");
     res.tmRole = role; res.tmOp = role === "tow" ? towOp(req) : null; res.tmSid = sha256(sessionToken(req, role));
+    res.tmOrg = PARTNER_ROLES.includes(role) ? sessOrg(req, role)?.org || null : null;
     clients.add(res);
     req.on("close", () => clients.delete(res));
     return;
   }
+
+  // Workshops and parts suppliers: their own cases and price requests only (repair.js).
+  if (resource === "repairs") { if (role !== "workshop") return send(res, 403, { error: "workshops only" }); const s = sessOrg(req, role); return R.workshop(req, res, id, sub, shot, s.org); }
+  if (resource === "rfqs") { if (role !== "supplier") return send(res, 403, { error: "parts suppliers only" }); const s = sessOrg(req, role); return R.supplier(req, res, id, sub, s.org, s.orgName); }
+  if (PARTNER_ROLES.includes(role)) return send(res, 403, { error: "not for workshops or suppliers" });
+  if (resource === "partners") return role === "insurer" && m === "GET" ? send(res, 200, await R.partners()) : send(res, 403, { error: "insurer only" });
 
   // Tow operator: open requests, accepting a job, each step, and the truck's live position.
   if (resource === "tow") {
@@ -553,6 +585,7 @@ async function api(req, res, parts) {
       return send(res, 200, [...cache.values()].map(claimSummary).sort((a, b) => (b.receivedAt || "").localeCompare(a.receivedAt || "")));
     }
     if (!cache.has(id)) return send(res, 404, { error: "unknown case" });
+    if (sub === "workshop" || sub === "repair-decision") return send(res, 200, publicCase(await R.insurer(req, res, sub, id)));
     const b = m === "GET" ? {} : await readJson(req);
     if (!sub && m === "GET") { const c = cache.get(id); ensureClaim(c); return send(res, 200, publicCase(c)); }
     const next = await withLock(id, async () => {
@@ -560,7 +593,9 @@ async function api(req, res, parts) {
       if (!sub && m === "PATCH") {
         if (b.status && b.status !== cl.status) {
           if (!["reviewing", "info_requested", "authorized", "settled", "closed"].includes(b.status)) throw Object.assign(new Error("status not allowed"), { code: 400 });
-          if (b.status === "authorized" && (cl.status !== "approved" || cl.quotes.at(-1)?.status !== "approved")) throw Object.assign(new Error("authorize only after the driver approves"), { code: 409 });
+          const driverOk = cl.status === "approved" && cl.quotes.at(-1)?.status === "approved", repairOk = R.repairStatus(cur.repair) === "approved";
+          if (b.status === "authorized" && ["authorized", "settled", "closed"].includes(cl.status)) throw Object.assign(new Error("already authorized"), { code: 409 });
+          if (b.status === "authorized" && !driverOk && !repairOk) throw Object.assign(new Error("authorize only after the driver approves a quotation or you approve the workshop's quote"), { code: 409 });
           if (b.status === "settled" && cl.status !== "authorized") throw Object.assign(new Error("settle only after authorizing"), { code: 409 });
           cl.status = b.status; cur.timeline.push({ at: t, event: `claim:${b.status}`, by });
         }
@@ -654,7 +689,7 @@ async function statics(req, res, pathname) {
   // The insurer portal: tammat-insurer.* (own hostname) or /insurer/ on this one.
   const host = String(req.headers.host || "");
   let base = PUBLIC;
-  const APPS = { insurer: INSURER_PUBLIC, tow: TOW_PUBLIC, najm: NAJM_PUBLIC };
+  const APPS = { insurer: INSURER_PUBLIC, tow: TOW_PUBLIC, najm: NAJM_PUBLIC, workshop: WORKSHOP_PUBLIC, supplier: SUPPLIER_PUBLIC };
   const own = Object.keys(APPS).find((k) => host.startsWith(`tammat-${k}.`));
   const sub = pathname.split("/")[1];
   if (own) base = APPS[own];
@@ -685,6 +720,7 @@ function driverCors(req, res) {
   res.setHeader("Vary", "Origin");
 }
 
+const R = repair({ cache, save, withLock, send, readJson, str, nowIso, caseDir, workshopById, pushClaim, clients, liveStream, ensureClaim });
 const N = najm({ DATA, cache, save, withLock, broadcast, pushClaim, summary, send, readJson, readBody, str, sha256, nowIso, caseDir, MAX_PHOTO });
 await loadAll();
 await N.load();

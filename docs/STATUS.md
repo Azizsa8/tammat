@@ -16,5 +16,6 @@ Legend: 🟢 done · 🟡 in progress / partial · 🔴 blocked · ⚪ not start
 | Design tokens | 🟢 | packages/design-tokens/tokens.json from owner reference; generator checked in CI |
 | Android app | ⚪ | Needs Android SDK on the build machine (not installed) |
 | Professional portals | ⚪ | ADR-0002 pending |
+| Repair flow: workshop portal, parts supplier portal, insurer approval (apps/evaluator /workshop/, /supplier/, insurer "Repair & workshop" tab) | 🟡 | 55-check API flow test and a browser walkthrough (Arabic, English, phone width) passed on a local server 2026-12-23. Not yet used by a real workshop or supplier; dark mode not built (no portal has one) |
 | API + contracts | ⚪ | — |
 | App Store / Play release pipeline | ⚪ | Needs Apple Developer + Play Console accounts |

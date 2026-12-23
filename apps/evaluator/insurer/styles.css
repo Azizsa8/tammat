@@ -196,3 +196,14 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 [dir="rtl"] .toast { transform: translateX(50%); }
 @keyframes up { from { opacity: 0; translate: 0 10px; } }
 .spin { width: 16px; height: 16px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; display: inline-block; animation: sp .7s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
+
+/* repair status (workshop quote) */
+.p-rs-none, .p-rs-assigned, .p-rs-estimating { background: #eceff3; color: var(--ink2); }
+.p-rs-rfq { background: var(--info-soft); color: var(--info); }
+.p-rs-submitted { background: var(--warn-soft); color: var(--warn); }
+.p-rs-approved { background: var(--ok-soft); color: var(--ok); }
+.p-rs-declined { background: var(--bad-soft); color: var(--bad); }
+.rep-tot { display: grid; gap: 6px; }
+.rep-tot .t-row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--ink2); }
+.rep-tot .t-big { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 2px; }
+.rep-tot .t-big b { font-size: 22px; }

@@ -41,6 +41,16 @@
       needLine: "أضف بنداً واحداً على الأقل.", needLogin: "انتهت الجلسة، سجّل الدخول.", failed: "تعذّر الحفظ، حاول مرة أخرى.",
       "received:": "وصل البلاغ", "photo:verified": "صورة متحققة", "photo:unverified": "صورة غير متحققة", "quote:sent": "أُرسل عرض سعر", "quote:approved": "وافق السائق على العرض", "quote:declined": "رفض السائق العرض",
       evStatus: "مركز التقييم", evNone: "لم تصل للمركز بعد", demo: "تجريبي", unread: "غير مقروءة", hoursShort: "س", daysShort: "ي", minShort: "د",
+      tRepair: "الإصلاح والورشة", sendToWs: "تحويل السيارة لورشة", sendToWsB: "اختر ورشة معتمدة. تضيف الورشة القطع المتضررة، تطلب أسعارها من الموردين، ثم ترسل لك عرضها لتعتمده أو ترفضه.",
+      onTammat: "ورش لها حساب في تمّت", noAccount: "هذه الورشة ليس لها حساب في تمّت بعد، ولن تستطيع فتح الحالة.", sendWs: "تحويل للورشة", wsSent: "حُوّلت السيارة للورشة.", changeWs: "تغيير الورشة", changeWsQ: "تحويل السيارة لورشة أخرى؟ يبدأ التسعير من جديد عند الورشة الجديدة.",
+      assignedAt: "تاريخ التحويل", rfqs: "طلبات أسعار القطع", offersN: "عروض موردين", wsQuote: "عرض الورشة", noWsQuote: "لم ترسل الورشة عرضها بعد. يصلك هنا مباشرة حين ترسله.",
+      supplier: "المورد", ownStock: "من الورشة", paintT: "دهان", approveRepair: "اعتماد عرض الورشة", declineRepair: "رفض العرض", decisionNote: "ملاحظة للورشة (مطلوبة عند الرفض)",
+      approveQ: "اعتماد عرض الورشة؟ يصل القرار للورشة فوراً لتبدأ الإصلاح.", declineNeedsNote: "اكتب سبب الرفض لتعدّل الورشة عرضها.", approvedOk: "اعتُمد عرض الورشة.", declinedOk: "أُرسل الرفض للورشة.",
+      wsNote: "ملاحظة الورشة", yourNote: "ملاحظتك", reviewWsQuote: "مراجعة عرض الورشة", wsQuoteIn: "وصل عرض من الورشة",
+      rs_none: "لم تُحوّل لورشة", rs_assigned: "عند الورشة", rs_estimating: "الورشة تسعّر", rs_rfq: "بانتظار أسعار الموردين", rs_submitted: "عرض الورشة بانتظارك", rs_approved: "عرض الورشة معتمد", rs_declined: "عرض الورشة مرفوض",
+      oem: "وكالة", aftermarket: "تجاري", used: "مستعمل", superseded2: "استُبدل", useRepair: "بناء عرض السائق من عرض الورشة",
+      "repair:assigned": "حُوّلت لورشة", "repair:reassigned": "حُوّلت لورشة أخرى", "repair:rfq": "طلبت الورشة أسعار قطع", "repair:offer": "وصل عرض مورد", "repair:offer-updated": "عدّل مورد عرضه",
+      "repair:submitted": "أرسلت الورشة عرضها", "repair:approved": "اعتُمد عرض الورشة", "repair:declined": "رُفض عرض الورشة",
     },
     en: {
       brand: "Tammat", desk: "Motor claims desk", signinTitle: "Claims staff sign-in", signinBody: "Enter your insurer access code.",
@@ -73,6 +83,16 @@
       needLine: "Add at least one line.", needLogin: "Session ended, sign in again.", failed: "Couldn't save, try again.",
       "received:": "Report received", "photo:verified": "Verified photo", "photo:unverified": "Unverified photo", "quote:sent": "Quote sent", "quote:approved": "Driver approved the quote", "quote:declined": "Driver declined the quote",
       evStatus: "Evaluation centre", evNone: "Not at the centre yet", demo: "Demo", unread: "unread", hoursShort: "h", daysShort: "d", minShort: "m",
+      tRepair: "Repair & workshop", sendToWs: "Send the car to a workshop", sendToWsB: "Pick a certified workshop. It adds the damaged parts, asks suppliers for their prices, then sends you its quote to approve or decline.",
+      onTammat: "Workshops with a Tammat account", noAccount: "This workshop has no Tammat account yet, so it can't open the case.", sendWs: "Send to workshop", wsSent: "The car was sent to the workshop.", changeWs: "Change workshop", changeWsQ: "Send the car to another workshop? Pricing starts over at the new workshop.",
+      assignedAt: "Sent on", rfqs: "Parts price requests", offersN: "supplier offers", wsQuote: "Workshop's quote", noWsQuote: "The workshop hasn't sent its quote yet. It shows up here as soon as they send it.",
+      supplier: "Supplier", ownStock: "Workshop's own", paintT: "Paint", approveRepair: "Approve the workshop's quote", declineRepair: "Decline", decisionNote: "Note to the workshop (needed to decline)",
+      approveQ: "Approve the workshop's quote? The workshop sees the decision at once and can start the repair.", declineNeedsNote: "Say why you decline it, so the workshop can revise it.", approvedOk: "The workshop's quote is approved.", declinedOk: "The decline reached the workshop.",
+      wsNote: "Workshop's note", yourNote: "Your note", reviewWsQuote: "Review the workshop's quote", wsQuoteIn: "A workshop sent its quote",
+      rs_none: "No workshop yet", rs_assigned: "With the workshop", rs_estimating: "Workshop pricing", rs_rfq: "Waiting for supplier prices", rs_submitted: "Workshop quote waiting for you", rs_approved: "Workshop quote approved", rs_declined: "Workshop quote declined",
+      oem: "Dealer (OEM)", aftermarket: "Aftermarket", used: "Used", superseded2: "Replaced", useRepair: "Build the driver quotation from the workshop's quote",
+      "repair:assigned": "Sent to a workshop", "repair:reassigned": "Sent to another workshop", "repair:rfq": "Workshop asked for parts prices", "repair:offer": "A supplier sent an offer", "repair:offer-updated": "A supplier updated its offer",
+      "repair:submitted": "Workshop sent its quote", "repair:approved": "Workshop quote approved", "repair:declined": "Workshop quote declined",
     },
   };
   const t = (k) => T[lang][k] ?? T.en[k] ?? k;
@@ -101,7 +121,9 @@
 
   const state = { claims: new Map(), view: "inbox", filter: "open", q: "", current: null, tab: "overview", fresh: new Set(), feed: [] };
   let staffName = localStorage.getItem("tm.ins.name") || "";
-  let workshops = null;
+  let workshops = null, partnerWs = new Set(), partnerList = [];
+  // Demo workshops (named in WORKSHOP_CODES, not in the directory) join the picker once both lists are in.
+  const mergeDemo = () => { if (!workshops) return; for (const p of partnerList) if (p.demo && !workshops.some((w) => w.id === p.id)) workshops.unshift({ id: p.id, name: p.name, city: { ar: "", en: "" } }); };
 
   /* ---------- helpers ---------- */
   const money = (n) => (n == null || isNaN(n) ? "—" : Number(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
@@ -168,7 +190,8 @@
     const list = await api("/api/claims");
     state.claims = new Map(list.map((c) => [c.id, c]));
     connect(); route();
-    fetch("workshops.json").then((r) => r.json()).then((d) => { workshops = d.workshops || []; if (state.tab === "quote") renderClaim(); }).catch(() => { workshops = []; });
+    fetch("workshops.json").then((r) => r.json()).then((d) => { workshops = d.workshops || []; mergeDemo(); if (["quote", "repair"].includes(state.tab) && state.current) renderClaim(); }).catch(() => { workshops = []; });
+    api("/api/partners").then((d) => { partnerList = d.workshops || []; partnerWs = new Set(partnerList.map((w) => w.id)); mergeDemo(); if (state.tab === "repair" && state.current) renderClaim(); }).catch(() => {});
   }
   $("#loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -185,7 +208,7 @@
   let es = null;
   function connect() {
     es?.close();
-    es = new EventSource("/api/stream");
+    es = new EventSource("/api/stream?as=insurer");
     es.onopen = () => $("#live").classList.add("on");
     // A dropped stream after a server restart means the session is gone too: back to sign-in.
     es.onerror = () => { $("#live").classList.remove("on");
@@ -199,6 +222,7 @@
       if (!prev) note = `${t("newClaim")} · ${s.driverName || s.reference}`;
       else if (prev.claimStatus !== s.claimStatus && s.claimStatus === "approved") note = `${t("driverApproved")} · ${s.reference}`;
       else if (prev.claimStatus !== s.claimStatus && s.claimStatus === "declined") note = `${t("driverDeclined")} · ${s.reference}`;
+      else if (prev.repair?.status !== s.repair?.status && s.repair?.status === "submitted") note = `${t("wsQuoteIn")} · ${s.reference}`;
       else if (s.unread > (prev.unread || 0)) note = `${t("driverMsg")} · ${s.driverName || s.reference}`;
       if (note) { state.fresh.add(id); state.feed.unshift({ at: new Date().toISOString(), text: note, id }); state.feed.length = Math.min(state.feed.length, 30); chime(); toast(note, () => openClaim(id)); }
       if (state.current?.id === id) refreshCurrent(); else render();
@@ -210,6 +234,7 @@
     if (!state.current) return;
     try { state.current = await api(`/api/claims/${encodeURIComponent(state.current.id)}`); } catch { return; }
     // Keep a half-written quotation and any focused field intact: only repaint the parts that read from the server.
+    if (state.tab === "repair" && ["decNote", "wsPick"].includes(document.activeElement?.id)) { renderHead(); return; }
     if (state.tab === "quote" && document.activeElement?.closest?.("#quoteEditor")) { $("#versions") && ($("#versions").innerHTML = versionsHTML()); renderHead(); return; }
     renderClaim();
   }
@@ -274,7 +299,7 @@
       <td><div class="ref">${esc(c.reference || c.id.slice(0, 10))}</div><div class="sub">${fmtTime(c.receivedAt)}${c.demo ? ` · <span class="tagx">${t("demo")}</span>` : ""}</div></td>
       <td><div class="row gap8">${c.unread ? '<i class="dot-unread" title="unread"></i>' : ""}<b style="font-weight:600">${esc(c.driverName || "—")}</b></div><div class="sub">${esc(c.address || "")}</div></td>
       <td>${esc(veh(c.vehicle))}<div class="sub num">${esc(c.vehicle?.plate || "")}</div></td>
-      <td>${pill(c.claimStatus)}</td>
+      <td>${pill(c.claimStatus)}${c.repair ? `<div class="sub" style="margin-top:4px"><span class="pill p-rs-${esc(c.repair.status)}">${esc(t("rs_" + c.repair.status))}</span></div>` : ""}</td>
       <td class="num">${c.quote ? `<b>${money(c.quote.total)}</b> <span class="sub">${t("sar")} · ${t("v")} ${c.quote.version}</span>` : c.estimate ? `<span class="sub">${t("estFrom")}: ${money(c.estimate)}</span>` : "—"}</td>
       <td><span class="sla ${slaClass(c)} num">${age(c.receivedAt)}</span></td>
       <td>${esc(c.assignee || "—")}</td></tr>`;
@@ -305,7 +330,7 @@
     if (!fromRoute) { location.hash = "claim/" + id; return; }
     try { state.current = await api(`/api/claims/${encodeURIComponent(id)}`); } catch { location.hash = "inbox"; return; }
     state.view = "inbox";
-    if (!["overview", "evidence", "estimate", "quote", "messages", "timeline"].includes(state.tab)) state.tab = "overview";
+    if (!["overview", "evidence", "estimate", "repair", "quote", "messages", "timeline"].includes(state.tab)) state.tab = "overview";
     const cl = state.current.claim;
     if (cl.messages?.some((m) => m.from === "driver" && !m.read)) api(`/api/claims/${encodeURIComponent(id)}`, { method: "PATCH", body: { readMessages: true, clientId } }).catch(() => {});
     render(); $("#main").scrollTop = 0; window.scrollTo(0, 0);
@@ -318,15 +343,16 @@
   function renderClaim() {
     const c = state.current;
     $("#main").innerHTML = `<button class="back" id="backBtn">${icon.back}${t("back")}</button><div id="head"></div>
-      <nav class="tabs">${[["overview", "tOverview"], ["evidence", "tEvidence"], ["estimate", "tEstimate"], ["quote", "tQuote"], ["messages", "tMessages"], ["timeline", "tTimeline"]].map(([k, l]) => {
+      <nav class="tabs">${[["overview", "tOverview"], ["evidence", "tEvidence"], ["estimate", "tEstimate"], ["repair", "tRepair"], ["quote", "tQuote"], ["messages", "tMessages"], ["timeline", "tTimeline"]].map(([k, l]) => {
         const unread = k === "messages" ? c.claim.messages.filter((m) => m.from === "driver" && !m.read).length : 0;
-        return `<button class="tab${state.tab === k ? " on" : ""}" data-tab="${k}">${t(l)}${unread ? `<em class="num">${unread}</em>` : ""}</button>`; }).join("")}</nav>
+        const waiting = k === "repair" && c.repair?.quotes?.at(-1)?.status === "submitted" ? 1 : 0;
+        return `<button class="tab${state.tab === k ? " on" : ""}" data-tab="${k}">${t(l)}${unread || waiting ? `<em class="num">${unread || waiting}</em>` : ""}</button>`; }).join("")}</nav>
       <div id="pane"></div>`;
     $("#backBtn").onclick = () => { location.hash = "inbox"; };
     $$("[data-tab]").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; renderClaim(); }));
     renderHead();
     const pane = $("#pane");
-    ({ overview: paneOverview, evidence: paneEvidence, estimate: paneEstimate, quote: paneQuote, messages: paneMessages, timeline: paneTimeline })[state.tab](pane);
+    ({ overview: paneOverview, evidence: paneEvidence, estimate: paneEstimate, repair: paneRepair, quote: paneQuote, messages: paneMessages, timeline: paneTimeline })[state.tab](pane);
   }
   function renderHead() {
     const c = state.current, cl = c.claim, s = cl.status;
@@ -336,7 +362,9 @@
     if (s === "received") act.push(`<button class="btn navy sm" data-act="reviewing">${t("startReview")}</button>`);
     if (["received", "reviewing"].includes(s)) act.push(`<button class="btn ghost sm" data-act="info_requested">${t("requestInfo")}</button>`);
     if (["reviewing", "info_requested", "received", "declined"].includes(s)) act.push(`<button class="btn primary sm" data-act="goquote">${icon.send}${t("tQuote")}</button>`);
-    if (s === "approved") act.push(`<button class="btn primary sm" data-act="authorized">${t("authorize")}</button>`);
+    const rs = repairStatus(c);
+    if (rs === "submitted") act.push(`<button class="btn primary sm" data-act="gorepair">${t("reviewWsQuote")}</button>`);
+    if (s === "approved" || (rs === "approved" && !["authorized", "settled", "closed"].includes(s))) act.push(`<button class="btn primary sm" data-act="authorized">${t("authorize")}</button>`);
     if (s === "authorized") act.push(`<button class="btn navy sm" data-act="settled">${t("settle")}</button>`);
     if (["settled", "declined"].includes(s)) act.push(`<button class="btn ghost sm" data-act="closed">${t("close")}</button>`);
     $("#head").innerHTML = `
@@ -348,6 +376,7 @@
     $$("[data-act]").forEach((b) => b.addEventListener("click", async () => {
       const a = b.dataset.act;
       if (a === "goquote") { state.tab = "quote"; return renderClaim(); }
+      if (a === "gorepair") { state.tab = "repair"; return renderClaim(); }
       b.disabled = true;
       try { await patchClaim(a === "assign" ? { assignee: staffName } : { status: a }); } catch (e) { toast(e.message); b.disabled = false; }
     }));
@@ -423,6 +452,81 @@
     $("#useEst")?.addEventListener("click", () => { const dr = draft(); dr.items = lines.map((l) => ({ ...l })); if (e.rates?.labor) dr.laborRate = Number(e.rates.labor) || dr.laborRate; saveDraft(); state.tab = "quote"; renderClaim(); });
   }
 
+  /* ---------- repair: workshop, suppliers, approval ---------- */
+  const repairStatus = (c) => { const r = c.repair; if (!r) return "none"; const q = r.quotes.at(-1);
+    if (q && ["submitted", "approved", "declined"].includes(q.status)) return q.status; if (r.rfqs.some((x) => x.status === "open")) return "rfq"; return r.lines.length ? "estimating" : "assigned"; };
+  // The approved workshop quote as driver-quotation lines: paint folds into the part's price, labour stays in hours.
+  function repairLines(c) {
+    const q = c.repair?.quotes?.at(-1);
+    if (q?.status !== "approved") return null;
+    return q.items.map((i) => ({ part: i.part, action: i.action, qty: i.qty, price: r2(((i.parts || 0) + (i.paintCost || 0)) / (i.qty || 1)), hours: i.hours }));
+  }
+  function wsPicker(changing) {
+    const tam = (workshops || []).filter((w) => partnerWs.has(w.id));
+    return `<div class="field"><label>${t("workshop")}</label><input id="wsPick" list="wsPickList" placeholder="${esc(t("workshopPh"))}" />
+        <datalist id="wsPickList">${tam.concat((workshops || []).filter((w) => !partnerWs.has(w.id))).slice(0, 900).map((w) => `<option value="${esc(w.name)}">${partnerWs.has(w.id) ? "★ " : ""}${esc(L([w.city?.ar, w.city?.en]))}</option>`).join("")}</datalist></div>
+      ${tam.length ? `<p class="sub" style="margin:10px 0 6px">${t("onTammat")}:</p><div class="quick">${tam.map((w) => `<button type="button" data-wsq="${esc(w.id)}">${esc(w.name)} · ${esc(L([w.city?.ar, w.city?.en]))}</button>`).join("")}</div>` : ""}
+      <p class="note" id="wsWarn" hidden>${t("noAccount")}</p>
+      <div class="row gap8" style="margin-top:12px"><button class="btn primary sm" id="wsSend" disabled>${icon.send}${changing ? t("changeWs") : t("sendWs")}</button></div>`;
+  }
+  function paneRepair(pane) {
+    const c = state.current, r = c.repair, rs = repairStatus(c);
+    if (!r) {
+      pane.innerHTML = `<section class="card"><h3>${t("sendToWs")}</h3><p class="note" style="margin:0 0 12px">${t("sendToWsB")}</p>${wsPicker(false)}</section>`;
+      return bindWsPicker(false);
+    }
+    const q = r.quotes.at(-1), offers = r.rfqs.reduce((a, x) => a + x.offers.length, 0);
+    const kindL = (k) => t(k);
+    const items = q ? q.items.map((i) => `<tr><td>${esc(i.part)}<div class="sub">${t(i.action)} · ${t("qty")} <span class="num">${i.qty}</span>${i.paint ? ` · ${t("paintT")}` : ""}</div></td>
+        <td>${i.source?.supplierName ? `${esc(i.source.supplierName)}<div class="sub">${kindL(i.source.kind)} · <span class="num">${i.source.days}</span> ${t("daysShort")}</div>` : i.source?.self ? t("ownStock") : "—"}</td>
+        <td class="num">${money(i.parts)}</td><td class="num">${money(i.labor)}</td><td class="num">${money(i.paintCost)}</td><td class="num"><b>${money(i.total)}</b></td></tr>`).join("") : "";
+    const hist = r.quotes.length > 1 ? `<div class="versions" style="margin-top:12px">${r.quotes.slice(0, -1).reverse().map((x) => `<div class="ver"><span class="vn num">${x.version}</span><div><b class="num">${money(x.totals.total)} ${t("sar")}</b> <span class="sub">· ${fmtTime(x.submittedAt)}</span>${x.insurerNote ? `<div class="note">${t("yourNote")}: ${esc(x.insurerNote)}</div>` : ""}</div><span class="pill p-rs-${esc(x.status === "superseded" ? "none" : x.status)}">${esc(t(x.status === "superseded" ? "superseded2" : "rs_" + x.status))}</span></div>`).join("")}</div>` : "";
+    pane.innerHTML = `<div class="grid2">
+      <section class="card"><h3>${t("workshop")}</h3><dl class="kv"><dt>${t("workshop")}</dt><dd>${esc(r.workshop.name)}${partnerWs.has(r.workshop.id) ? "" : ` <span class="tagx">${t("noAccount")}</span>`}</dd>
+        <dt>${t("where")}</dt><dd>${esc(r.workshop.city || "—")}</dd><dt>${t("assignedAt")}</dt><dd>${fmtTime(r.assignedAt)}</dd>
+        <dt>${t("thStatus")}</dt><dd><span class="pill p-rs-${esc(rs)}">${esc(t("rs_" + rs))}</span></dd>
+        <dt>${t("rfqs")}</dt><dd class="num">${r.rfqs.length} · ${offers} ${t("offersN")}</dd></dl>
+        ${rs !== "approved" ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">${t("changeWs")}</summary><div style="margin-top:10px">${wsPicker(true)}</div></details>` : ""}</section>
+      <section class="card"><h3>${t("wsQuote")}${q ? ` <span class="sub">· ${t("v")} <span class="num">${q.version}</span> · ${fmtTime(q.submittedAt)}</span>` : ""}</h3>
+        ${q ? `<div class="rep-tot"><div class="t-big"><span>${t("total")}</span><b class="num">${money(q.totals.total)} <small style="font-size:13px">${t("sar")}</small></b></div>
+          <div class="t-row"><span>${t("parts")}</span><b class="num">${money(q.totals.parts)}</b></div><div class="t-row"><span>${t("labor")}</span><b class="num">${money(q.totals.labor)}</b></div>
+          <div class="t-row"><span>${t("paintT")}</span><b class="num">${money(q.totals.paint)}</b></div><div class="t-row"><span>${t("vat")}</span><b class="num">${money(q.totals.vat)}</b></div></div>
+          ${q.note ? `<p class="note">${t("wsNote")}: ${esc(q.note)}</p>` : ""}
+          ${q.status === "submitted" ? `<div class="field" style="margin-top:12px"><label for="decNote">${t("decisionNote")}</label><textarea id="decNote" maxlength="1000" rows="2"></textarea></div>
+            <div class="row gap8" style="margin-top:10px"><button class="btn primary sm" id="repApprove">${t("approveRepair")}</button><button class="btn ghost sm" id="repDecline">${t("declineRepair")}</button></div>`
+          : `<p style="margin-top:10px"><span class="pill p-rs-${esc(q.status)}">${esc(t("rs_" + q.status))}</span>${q.insurerNote ? ` <span class="note">${t("yourNote")}: ${esc(q.insurerNote)}</span>` : ""}</p>`}
+          ${q.status === "approved" && !c.claim.quotes.length ? `<button class="btn ghost sm" id="useRepair" style="margin-top:10px">${icon.wand}${t("useRepair")}</button>` : ""}`
+        : `<p class="note">${t("noWsQuote")}</p>`}</section></div>
+      ${q ? `<section class="card" style="margin-top:16px"><table class="qtable"><thead><tr><th style="width:30%">${t("part")}</th><th>${t("supplier")}</th><th>${t("parts")}</th><th>${t("labor")}</th><th>${t("paintT")}</th><th>${t("total")}</th></tr></thead><tbody>${items}</tbody></table>${hist}</section>` : ""}`;
+    bindWsPicker(true);
+    const decide = async (decision) => {
+      const note = $("#decNote").value.trim();
+      if (decision === "decline" && !note) { toast(t("declineNeedsNote")); $("#decNote").focus(); return; }
+      if (decision === "approve" && !confirm(t("approveQ"))) return;
+      $$("#repApprove, #repDecline").forEach((b) => (b.disabled = true));
+      try {
+        state.current = await api(`/api/claims/${encodeURIComponent(c.id)}/repair-decision`, { method: "POST", body: { quoteId: q.id, decision, note, by: staffName || "insurer" } });
+        toast(t(decision === "approve" ? "approvedOk" : "declinedOk")); renderClaim();
+      } catch (e) { toast(e.message); $$("#repApprove, #repDecline").forEach((b) => (b.disabled = false)); }
+    };
+    $("#repApprove")?.addEventListener("click", () => decide("approve"));
+    $("#repDecline")?.addEventListener("click", () => decide("decline"));
+    $("#useRepair")?.addEventListener("click", () => { drafts.delete(c.id); localStorage.removeItem("tm.ins.draft." + c.id); state.tab = "quote"; renderClaim(); });
+  }
+  function bindWsPicker(changing) {
+    const inp = $("#wsPick"); if (!inp) return;
+    let chosen = null;
+    const pick = (w) => { chosen = w; $("#wsSend").disabled = !w; $("#wsWarn").hidden = !w || partnerWs.has(w.id); };
+    inp.addEventListener("input", () => pick((workshops || []).find((w) => w.name === inp.value) || null));
+    $$("[data-wsq]").forEach((b) => b.addEventListener("click", () => { const w = (workshops || []).find((x) => x.id === b.dataset.wsq); if (w) { inp.value = w.name; pick(w); } }));
+    $("#wsSend").addEventListener("click", async () => {
+      if (!chosen || (changing && !confirm(t("changeWsQ")))) return;
+      $("#wsSend").disabled = true;
+      try { state.current = await api(`/api/claims/${encodeURIComponent(state.current.id)}/workshop`, { method: "POST", body: { workshopId: chosen.id, by: staffName || "insurer" } }); toast(t("wsSent")); renderClaim(); }
+      catch (e) { toast(e.message); $("#wsSend").disabled = false; }
+    });
+  }
+
   /* ---------- quotation ---------- */
   const drafts = new Map();
   function draft() {
@@ -431,6 +535,7 @@
       let d = null; try { d = JSON.parse(localStorage.getItem("tm.ins.draft." + id)); } catch {}
       const last = state.current.claim.quotes.at(-1);
       d ||= last ? { items: last.items.map((i) => ({ ...i })), laborRate: last.laborRate, deductible: last.totals.deductible, workshop: { ...last.workshop }, note: "", validDays: last.validDays }
+        : repairLines(state.current) ? { items: repairLines(state.current), laborRate: state.current.repair.quotes.at(-1).laborRate, deductible: 500, workshop: { id: state.current.repair.workshop.id, name: state.current.repair.workshop.name, city: state.current.repair.workshop.city }, note: "", validDays: 14 }
         : { items: estimateLines(state.current.evaluation), laborRate: Number(state.current.evaluation?.rates?.labor) || 180, deductible: 500, workshop: {}, note: "", validDays: 14 };
       drafts.set(id, d);
     }

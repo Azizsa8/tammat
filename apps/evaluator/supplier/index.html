@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>تمّت · مورد القطع</title>
+  <meta name="theme-color" content="#0f1f38" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+</head>
+<body>
+  <section class="login" id="login" hidden>
+    <form class="login-card" id="loginForm">
+      <div class="brand"><span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span><div><b data-t="brand"></b><small data-t="tag"></small></div></div>
+      <h1 data-t="signinTitle"></h1>
+      <label class="f"><span data-t="codePh"></span><input id="code" type="password" autocomplete="current-password" required /></label>
+      <button class="btn gold" type="submit" data-t="signin"></button>
+      <p class="err" id="loginErr" role="alert" hidden></p>
+      <p class="fine" data-t="proto"></p>
+    </form>
+  </section>
+
+  <div class="app" id="app" hidden>
+    <header class="top">
+      <div class="brand small"><span class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span><div><b data-t="brand"></b><small id="who"></small></div></div>
+      <div class="row gap8">
+        <button class="chip" id="langBtn"></button>
+        <button class="chip" id="outBtn" data-t="signout"></button>
+      </div>
+    </header>
+    <main class="single" id="main">
+      <div class="head"><div><h1 data-t="requests"></h1><p class="muted" data-t="requestsSub"></p></div>
+        <div class="tabs" role="tablist"><button data-tab="open" role="tab" data-t="tOpen"></button><button data-tab="mine" role="tab" data-t="tMine"></button></div></div>
+      <div id="reqs" style="display:grid;gap:14px"></div>
+    </main>
+    <footer class="foot" data-t="proto"></footer>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="app.js?v=2"></script>
+</body>
+</html>

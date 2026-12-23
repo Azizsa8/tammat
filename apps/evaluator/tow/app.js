@@ -261,7 +261,7 @@
   /* ---------- live ---------- */
   let es = null;
   function connect() {
-    es?.close(); es = new EventSource("/api/stream");
+    es?.close(); es = new EventSource("/api/stream?as=tow");
     es.onopen = () => $("#live").classList.add("on");
     es.onerror = () => { $("#live").classList.remove("on"); fetch("/api/session", { credentials: "same-origin" }).then((r) => r.json()).then((x) => { if (!x.tow) { es.close(); showLogin(); } }).catch(() => {}); };
     es.addEventListener("tow", (ev) => {
