@@ -320,10 +320,11 @@ export function najm(ctx) {
           await fsp.writeFile(path.join(accDir(id), "photos", pid + ".jpg"), buf);
           cur.photos = cur.photos.filter((x) => x.id !== pid);
           // The screen sends the uid of the person it means. An unknown uid (that person was removed
-          // meanwhile) leaves the photo untagged: never guess by slot. A slot number is used only when
-          // no uid was sent at all (a plain API call).
+          // meanwhile) is refused, so the officer sees it and tags the photo again: never guess by slot.
+          // A slot number is used only when no uid was sent at all (a plain API call).
           const u = q.get("partyUid");
           const owner = u ? cur.parties.find((p) => p.uid === u) || null : Number.isInteger(party) && party >= 0 ? cur.parties[party] || null : null;
+          if (u && !owner) throw Object.assign(new Error("that party is no longer in this report"), { code: 409 });
           cur.photos.push({ id: pid, cat: PHOTO_CATS.includes(q.get("cat")) ? q.get("cat") : "other", party: owner ? cur.parties.indexOf(owner) : null, partyUid: owner?.uid || null,
             label: str(q.get("label"), 80), sha256: crypto.createHash("sha256").update(buf).digest("hex"), bytes: buf.length, at: nowIso() });
           cur.updatedAt = nowIso(); await store(cur); return cur;

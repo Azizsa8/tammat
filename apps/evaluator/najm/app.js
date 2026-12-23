@@ -337,21 +337,29 @@
     await ensureIds(); await saveNow();
     return u;
   }
-  async function uploadBlob(blob, cat, partyUid, label) {
-    const id = pid(); uploading.add(id); $("#photos").innerHTML = photosHTML();
-    try { cur = await api(`/api/accidents/${cur.id}/photos/${id}?cat=${encodeURIComponent(cat)}&partyUid=${encodeURIComponent(partyUid)}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
-    catch { toast(t("uploadFail")); }
-    finally { uploading.delete(id); const el = $("#photos"); if (el) el.innerHTML = photosHTML(); refreshChecks(); }
+  // accId is the report the officer started the upload on. If they open another report meanwhile, the
+  // photos still go to the first one, and the screen they now look at is left alone.
+  async function uploadBlob(accId, blob, cat, partyUid, label) {
+    const id = pid(), here = () => cur?.id === accId;
+    uploading.add(id); if (here()) $("#photos").innerHTML = photosHTML();
+    try {
+      const r = await api(`/api/accidents/${accId}/photos/${id}?cat=${encodeURIComponent(cat)}&partyUid=${encodeURIComponent(partyUid)}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } });
+      if (here()) cur = r;
+    } catch { toast(t("uploadFail")); }
+    finally { uploading.delete(id); const el = $("#photos"); if (el && here()) el.innerHTML = photosHTML(); if (here()) refreshChecks(); }
   }
   async function uploadFiles(files) {
     const cat = $("[data-k=_cat]").value, party = $("[data-k=_party]").value, label = $("#phLabel").value.trim();
-    const partyUid = await ownerUid(party);
-    for (const f of files.slice(0, 20)) { try { await uploadBlob(await toJpeg(f), cat, partyUid, label); } catch { toast(t("uploadFail")); } }
+    const accId = cur.id, partyUid = await ownerUid(party);
+    if (cur?.id !== accId) return; // the officer moved to another report before the upload began
+    for (const f of files.slice(0, 20)) { try { await uploadBlob(accId, await toJpeg(f), cat, partyUid, label); } catch { toast(t("uploadFail")); } }
   }
   // Clearly marked illustrations, so the demo can run without real accident photos.
   async function samplePhotos() {
     const items = [["scene", "", lang === "ar" ? "مشهد التقاطع" : "Junction scene"], ...cur.parties.slice(0, 3).map((p, i) => ["damage", String(i), `${t("party")} ${partyLetter(i)}`])];
+    const accId = cur.id;
     await ensureIds();
+    if (cur?.id !== accId) return;
     const uids = items.map(([, p]) => (p === "" ? "" : cur.parties[+p]?.uid || ""));
     for (const [n, [cat, party, label]] of items.entries()) {
       const c = document.createElement("canvas"); c.width = 1200; c.height = 900; const g = c.getContext("2d");
@@ -364,7 +372,7 @@
       g.fillText(lang === "ar" ? "صورة توضيحية للعرض — ليست صورة حقيقية" : "Demo illustration — not a real photo", 600, 72);
       g.fillStyle = "#fff"; g.font = "bold 40px 'IBM Plex Sans Arabic', sans-serif"; g.fillText(label, 600, 860);
       const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
-      await uploadBlob(blob, cat, uids[n], label);
+      await uploadBlob(accId, blob, cat, uids[n], label);
     }
   }
   // A realistic two-car junction accident. Party A is the demo driver's car in the Tammat app.
