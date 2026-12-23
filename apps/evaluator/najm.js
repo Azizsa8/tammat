@@ -85,31 +85,28 @@ export function najm(ctx) {
     trim(fails, MAX_FAIL_KEYS);
   }
 
-  // Photos are tagged by party slot, and the officer can remove a party from the middle of the list,
-  // which moves everyone after it up one slot. The tags must follow the people, or one driver's licence
-  // photo would land on another driver's case. Removing one party: find which one went (the rest keep
-  // their plates in order) and shift the tags. Anything else that shrinks the list, or a removal we
-  // can't pin down: drop every tag, so a document photo goes to nobody until the officer tags it again.
-  function retag(photos, before, after) {
-    if (after.length >= before.length) return photos;
-    const keys = (ps) => ps.map((x) => x.plate.key).join("|");
-    let gone = -1;
-    if (after.length === before.length - 1)
-      for (let i = 0; i < before.length; i++) if (keys(before.filter((_, j) => j !== i)) === keys(after)) gone = gone === -1 ? i : -2; // -2: more than one fits
-    if (gone < 0) gone = -1;
+  // Every party has a stable id (uid) that survives edits, removals and reordering. A photo is tagged
+  // with the uid of the person it belongs to; its slot number (party) is recomputed after every save.
+  // A tag whose person is gone becomes null, and a document photo with no party goes to nobody, so one
+  // driver's licence photo can never land on another driver's case.
+  const UID_RE = /^[0-9a-f]{16}$/;
+  function retag(photos, after) {
     return photos.map((ph) => {
-      if (ph.party == null) return ph;
-      if (gone < 0 || ph.party === gone) return { ...ph, party: null };
-      return ph.party > gone ? { ...ph, party: ph.party - 1 } : ph;
+      const i = ph.partyUid ? after.findIndex((p) => p.uid === ph.partyUid) : -1;
+      return i >= 0 ? { ...ph, party: i } : { ...ph, party: null, partyUid: null };
     });
   }
 
   // What the officer fills in. Unknown fields are dropped; nothing here is trusted for display without escaping.
   function normalise(b, prev) {
+    const taken = new Set();
     const parties = (Array.isArray(b.parties) ? b.parties : []).slice(0, MAX_PARTIES).map((p, i) => {
       const letters = str(p.plate?.letters, 12), digits = digitsOf(p.plate?.digits).slice(0, 4);
+      // The officer screen makes the uid when it adds a party; anything missing, malformed or repeated gets a new one.
+      let uid = typeof p.uid === "string" && UID_RE.test(p.uid) && !taken.has(p.uid) ? p.uid : crypto.randomBytes(8).toString("hex");
+      taken.add(uid);
       return {
-        idx: i,
+        idx: i, uid,
         driver: { name: str(p.driver?.name, 120).trim(), mobile: digitsOf(p.driver?.mobile).slice(0, 15), nationalId: digitsOf(p.driver?.nationalId).slice(0, 10) },
         vehicle: { make: str(p.vehicle?.make, 60), model: str(p.vehicle?.model, 60), year: Number(p.vehicle?.year) || null, color: str(p.vehicle?.color, 40), vin: str(p.vehicle?.vin, 17).toUpperCase().replace(/[^A-Z0-9]/g, "") },
         plate: { letters, digits, key: plateKey(letters, digits) },
@@ -285,7 +282,7 @@ export function najm(ctx) {
         const cur = accidents.get(id);
         if (cur.status !== "draft") throw Object.assign(new Error("an issued report can't be changed"), { code: 409 });
         const next = { ...cur, ...normalise(b, cur), updatedAt: nowIso() };
-        next.photos = retag(cur.photos, cur.parties, next.parties);
+        next.photos = retag(cur.photos, next.parties);
         await store(next); return next;
       });
       return send(res, 200, a);
@@ -322,7 +319,9 @@ export function najm(ctx) {
           await fsp.mkdir(path.join(accDir(id), "photos"), { recursive: true });
           await fsp.writeFile(path.join(accDir(id), "photos", pid + ".jpg"), buf);
           cur.photos = cur.photos.filter((x) => x.id !== pid);
-          cur.photos.push({ id: pid, cat: PHOTO_CATS.includes(q.get("cat")) ? q.get("cat") : "other", party: Number.isInteger(party) && party >= 0 && party < cur.parties.length ? party : null,
+          // Prefer the uid the screen sends; the slot number is the fallback for a party not saved yet.
+          const owner = cur.parties.find((p) => p.uid && p.uid === q.get("partyUid")) || (Number.isInteger(party) && party >= 0 ? cur.parties[party] : null) || null;
+          cur.photos.push({ id: pid, cat: PHOTO_CATS.includes(q.get("cat")) ? q.get("cat") : "other", party: owner ? cur.parties.indexOf(owner) : null, partyUid: owner?.uid || null,
             label: str(q.get("label"), 80), sha256: crypto.createHash("sha256").update(buf).digest("hex"), bytes: buf.length, at: nowIso() });
           cur.updatedAt = nowIso(); await store(cur); return cur;
         });

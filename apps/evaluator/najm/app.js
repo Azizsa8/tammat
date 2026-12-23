@@ -222,8 +222,12 @@
   $("#main").addEventListener("change", async (e) => { if (e.target.id === "files") { await uploadFiles([...e.target.files]); e.target.value = ""; } });
 
   function scheduleSave() { clearTimeout(saveTimer); const s = $("#saveState"); if (s) s.textContent = t("saving"); saveTimer = setTimeout(saveNow, 700); }
+  // Each party carries a stable id, so a photo stays with its person when parties are removed or reordered.
+  const uid = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const giveIds = () => cur?.parties?.forEach((p) => { if (!/^[0-9a-f]{16}$/.test(p.uid || "")) p.uid = uid(); });
   async function saveNow() {
     clearTimeout(saveTimer); if (!cur || cur.status !== "draft") return;
+    giveIds();
     // Keep the local copy: fields typed while the save was in flight must not be overwritten.
     try { const r = await api(`/api/accidents/${cur.id}`, { method: "PUT", body: JSON.stringify(cur) }); cur.photos = r.photos; cur.najmRef = r.najmRef; cur.updatedAt = r.updatedAt; const s = $("#saveState"); if (s) s.textContent = t("saved"); await loadList(); }
     catch (err) { toast(err.message); }
@@ -322,7 +326,7 @@
   const pid = () => "p" + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
   async function uploadBlob(blob, cat, party, label) {
     const id = pid(); uploading.add(id); $("#photos").innerHTML = photosHTML();
-    try { cur = await api(`/api/accidents/${cur.id}/photos/${id}?cat=${encodeURIComponent(cat)}&party=${encodeURIComponent(party)}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
+    try { cur = await api(`/api/accidents/${cur.id}/photos/${id}?cat=${encodeURIComponent(cat)}&party=${encodeURIComponent(party)}&partyUid=${encodeURIComponent(cur.parties[party]?.uid || "")}&label=${encodeURIComponent(label)}`, { method: "PUT", body: blob, headers: { "Content-Type": "image/jpeg" } }); }
     catch { toast(t("uploadFail")); }
     finally { uploading.delete(id); const el = $("#photos"); if (el) el.innerHTML = photosHTML(); refreshChecks(); }
   }
