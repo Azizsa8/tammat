@@ -27,6 +27,8 @@ const LINE_ID = /^[a-z0-9]{6,12}$/;
 const ACTIONS = ["replace", "repair", "paint"];
 const KINDS = ["oem", "aftermarket", "used"];
 const MAX_LINES = 60, MAX_RFQS = 10;
+// What a workshop may see of the evidence: car, damage and scene photos, never identity or registration documents.
+const wsShot = (s) => s.photo && s.cat !== "document";
 
 export function parseAccounts(raw, withName) {
   const out = [];
@@ -118,7 +120,7 @@ export function repair(ctx) {
       id: c.id, reference: c.reference, demo: !!c.demo, status: repairStatus(r),
       vehicle: { ...car(c.vehicle), plate: c.vehicle?.plate || "", vin: c.vehicle?.vin || "" },
       accident: { when: d.whenWhere?.dateTime || c.submittedAt || "", address: d.whenWhere?.address || "" },
-      shots: (c.shots || []).filter((s) => s.photo).map((s) => ({ id: s.id, damage: !!s.damage })),
+      shots: (c.shots || []).filter(wsShot).map((s) => ({ id: s.id, damage: !!s.damage })),
       repair: r,
     };
   }
@@ -213,7 +215,7 @@ export function repair(ctx) {
     if (!c0 || c0.repair?.workshop.id !== org) return send(res, 404, { error: "not one of your cases" });
     if (!sub && m === "GET") return send(res, 200, workshopView(c0));
     if (sub === "photos" && m === "GET") {
-      if (!/^[A-Za-z0-9_-]{1,40}$/.test(shot || "") || !(c0.shots || []).some((s) => s.id === shot && s.photo)) return send(res, 404, { error: "no photo" });
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(shot || "") || !(c0.shots || []).some((s) => s.id === shot && wsShot(s))) return send(res, 404, { error: "no photo" });
       try {
         const buf = await fsp.readFile(path.join(caseDir(id), "photos", `${shot}.jpg`));
         return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" });

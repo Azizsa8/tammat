@@ -470,6 +470,8 @@ async function api(req, res, parts) {
         const cur = cache.get(id), cl = ensureClaim(cur), q = cl.quotes.at(-1);
         if (!q || q.id !== b.quoteId) throw Object.assign(new Error("that quotation is no longer current"), { code: 409 });
         if (q.status !== "sent") throw Object.assign(new Error("already answered"), { code: 409 });
+        // A late answer must never roll back a claim the insurer already authorized, settled or closed.
+        if (cl.status !== "quoted") throw Object.assign(new Error("this quotation is no longer open"), { code: 409 });
         const ok = b.decision === "approve", t = nowIso();
         q.status = ok ? "approved" : "declined"; q.decidedAt = t; q.driverNote = str(b.note, 1000);
         cl.status = ok ? "approved" : "declined";
@@ -596,6 +598,8 @@ async function api(req, res, parts) {
           const driverOk = cl.status === "approved" && cl.quotes.at(-1)?.status === "approved", repairOk = R.repairStatus(cur.repair) === "approved";
           if (b.status === "authorized" && ["authorized", "settled", "closed"].includes(cl.status)) throw Object.assign(new Error("already authorized"), { code: 409 });
           if (b.status === "authorized" && !driverOk && !repairOk) throw Object.assign(new Error("authorize only after the driver approves a quotation or you approve the workshop's quote"), { code: 409 });
+          // Authorizing on the workshop's quote closes any driver quotation still waiting for an answer.
+          if (b.status === "authorized" && !driverOk) cl.quotes.forEach((o) => { if (o.status === "sent") o.status = "superseded"; });
           if (b.status === "settled" && cl.status !== "authorized") throw Object.assign(new Error("settle only after authorizing"), { code: 409 });
           cl.status = b.status; cur.timeline.push({ at: t, event: `claim:${b.status}`, by });
         }
