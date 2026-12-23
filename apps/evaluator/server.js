@@ -80,10 +80,17 @@ async function save(c) {
 
 // ---------- live push ----------
 const clients = new Set();
+// A stream is only as good as its session: once the session is gone or expired, the stream is closed.
+function liveStream(res) {
+  const s = sessions.get(res.tmSid);
+  if (s && s.exp > Date.now()) return true;
+  clients.delete(res); try { res.end(); } catch {}
+  return false;
+}
 function broadcast(type, payload) {
   const msg = `event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`;
   // Tow operators get tow jobs only, never claim or evaluation details.
-  for (const res of clients) if (res.tmRole !== "tow") res.write(msg); // tow operators get pushTow only
+  for (const res of clients) if (liveStream(res) && res.tmRole !== "tow") res.write(msg); // tow operators get pushTow only
 }
 setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 25_000);
 
@@ -106,7 +113,7 @@ function authed(req, role = "evaluator") {
 // The operator id of a tow session: a job belongs to the session that accepted it.
 const towOp = (req) => { const tok = sessionToken(req, "tow"); return tok ? sessions.get(sha256(tok))?.op || null : null; };
 const staff = (req) => (authed(req, "evaluator") ? "evaluator" : authed(req, "insurer") ? "insurer" : authed(req, "tow") ? "tow" : null);
-setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v.exp < n) sessions.delete(k); }, 600_000);
+setInterval(() => { const n = Date.now(); for (const [k, v] of sessions) if (v.exp < n) sessions.delete(k); for (const r of clients) liveStream(r); }, 600_000);
 
 // Sign-in attempts: 10 per address and 60 overall per 15 minutes. The port is bound to
 // 127.0.0.1 and only the Cloudflare tunnel reaches it; Cloudflare sets CF-Connecting-IP itself.
@@ -256,8 +263,25 @@ function towSummary(c, op) {
 }
 // Each tow operator gets the job as they may see it; other staff get no tow events.
 const pushTow = (c, by) => {
-  for (const res of clients) if (res.tmRole === "tow") res.write(`event: tow\ndata: ${JSON.stringify({ id: c.id, tow: towSummary(c, res.tmOp), by: str(by, 40) })}\n\n`);
+  for (const res of clients) if (res.tmRole === "tow" && liveStream(res)) res.write(`event: tow\ndata: ${JSON.stringify({ id: c.id, tow: towSummary(c, res.tmOp), by: str(by, 40) })}\n\n`);
 };
+const ORPHAN_MS = 20 * 60 * 1000;
+setInterval(() => {
+  const live = new Set([...sessions.values()].filter((v) => v.role === "tow" && v.exp > Date.now()).map((v) => v.op));
+  for (const c of cache.values()) {
+    const tw = c.tow;
+    if (!tw || !["accepted", "en_route"].includes(tw.status) || live.has(tw.operator?.sid)) continue;
+    if (Date.now() - Date.parse(tw.updatedAt) < ORPHAN_MS) continue;
+    withLock(c.id, async () => {
+      const cur = cache.get(c.id), t = nowIso();
+      if (!cur.tow || !["accepted", "en_route"].includes(cur.tow.status)) return cur;
+      Object.assign(cur.tow, { status: "requested", operator: null, truck: null, eta: null, updatedAt: t });
+      cur.tow.steps.push({ status: "requested", at: t, by: "system: operator offline" });
+      cur.timeline.push({ at: t, event: "tow:returned", by: "system" });
+      await save(cur); pushTow(cur, "system"); return cur;
+    }).catch(() => {});
+  }
+}, 60_000);
 // Certified workshops (the claims desk's copy): a workshop drop-off is resolved here, never taken from the client.
 let WORKSHOPS = null;
 async function workshopById(wid) {
@@ -298,20 +322,21 @@ async function api(req, res, parts) {
 
   if (resource === "session" && m === "POST") {
     if (tooMany(req)) return send(res, 429, { error: "too many attempts, wait 15 minutes" });
-    const { code, role: wanted } = await readJson(req);
+    const { code, role: wanted, opKey } = await readJson(req);
     const role = ["insurer", "tow"].includes(wanted) ? wanted : "evaluator";
     const want = { insurer: INSURER_CODE, tow: TOW_CODE, evaluator: EVAL_CODE }[role];
     const ok = want && typeof code === "string" && code.length === want.length &&
       crypto.timingSafeEqual(Buffer.from(code), Buffer.from(want));
     if (!ok) { await new Promise((r) => setTimeout(r, 600)); return send(res, 401, { error: "wrong code" }); }
     const tok = crypto.randomBytes(32).toString("hex");
-    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role, op: role === "tow" ? crypto.randomUUID() : null });
+    sessions.set(sha256(tok), { exp: Date.now() + SESSION_MS, role, op: role === "tow" ? (/^[a-f0-9]{64}$/.test(opKey || "") ? sha256("tow-op:" + opKey) : crypto.randomUUID()) : null });
     return send(res, 200, { ok: true, role }, { "Set-Cookie": `${COOKIE[role]}=${tok}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` });
   }
   if (resource === "session" && m === "DELETE") {
     const asked = new URL(req.url, "http://x").searchParams.get("role");
     const role = ["insurer", "tow"].includes(asked) ? asked : "evaluator";
     const tok = sessionToken(req, role); if (tok) sessions.delete(sha256(tok));
+    for (const r of clients) liveStream(r); // a signed-out session's streams close now
     return send(res, 200, { ok: true }, { "Set-Cookie": `${COOKIE[role]}=; Path=/; Max-Age=0` });
   }
   if (resource === "session" && m === "GET") return send(res, 200, { evaluator: authed(req, "evaluator"), insurer: authed(req, "insurer"), tow: authed(req, "tow") });
@@ -436,7 +461,7 @@ async function api(req, res, parts) {
   if (resource === "stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write("retry: 3000\n\n");
-    res.tmRole = role; res.tmOp = role === "tow" ? towOp(req) : null;
+    res.tmRole = role; res.tmOp = role === "tow" ? towOp(req) : null; res.tmSid = sha256(sessionToken(req, role));
     clients.add(res);
     req.on("close", () => clients.delete(res));
     return;

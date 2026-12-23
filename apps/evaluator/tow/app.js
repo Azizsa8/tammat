@@ -71,6 +71,12 @@
   function toast(text) { const el = $("#toast"); el.textContent = text; el.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true; }, 5000); }
   function chime() { try { const a = new AudioContext(); [0, 0.18].forEach((d, i) => { const o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = i ? 1180 : 880; g.gain.setValueAtTime(0.0001, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.15, a.currentTime + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + d + 0.3); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.32); }); } catch {} }
 
+  // A random key that stays on this device: signing in again here resumes the same jobs.
+  function deviceKey() {
+    let k = localStorage.getItem("tm.tow.key");
+    if (!/^[a-f0-9]{64}$/.test(k || "")) { k = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""); localStorage.setItem("tm.tow.key", k); }
+    return k;
+  }
   /* ---------- language, login ---------- */
   function applyLang() {
     document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -83,7 +89,7 @@
     e.preventDefault(); const err = $("#loginErr"); err.hidden = true;
     Object.assign(me, { name: $("#opName").value.trim().slice(0, 60), plate: $("#opPlate").value.trim().slice(0, 20), phone: $("#opPhone").value.trim().slice(0, 20) });
     localStorage.setItem("tm.tow.me", JSON.stringify(me));
-    const r = await fetch("/api/session", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("#code").value, role: "tow" }) });
+    const r = await fetch("/api/session", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: $("#code").value, role: "tow", opKey: deviceKey() }) });
     if (!r.ok) { err.textContent = r.status === 429 ? t("tooMany") : t("wrongCode"); err.hidden = false; return; }
     $("#code").value = ""; enter();
   });
