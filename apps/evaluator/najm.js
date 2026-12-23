@@ -26,7 +26,7 @@ export function plateKey(letters, digits) {
   const d = digitsOf(digits).slice(0, 4);
   return L.length >= 1 && L.length <= 3 && d.length >= 1 ? L + d : "";
 }
-const vinTail = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(-6);
+const vinOf = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 17);
 
 export function najm(ctx) {
   const { DATA, cache, save, withLock, broadcast, pushClaim, summary, send, readJson, readBody, str, sha256, nowIso, caseDir, MAX_PHOTO } = ctx;
@@ -47,20 +47,34 @@ export function najm(ctx) {
     accidents.set(a.id, a);
   }
 
-  // Driver lookups are open. A phone checking its own cars every few seconds is normal; trying many
-  // plates is not. So each address may ask about at most 15 different plates an hour, and send at
-  // most 400 requests per 15 minutes.
+  // Driver lookups are open, so they are limited three ways:
+  // - per address: 400 requests per 15 minutes, and at most 15 different plates an hour;
+  // - per plate, across every address: after 10 wrong VINs in 24 hours the plate is locked for the
+  //   rest of that day, so a VIN can't be guessed by spreading attempts over many addresses;
+  // - overall: 3000 lookups a minute.
+  // Old entries are dropped one at a time (oldest first), never by clearing the whole table.
   const hits = new Map();   // ip -> request times
   const plates = new Map(); // ip -> Map(plate key -> last asked)
+  const fails = new Map();  // plate key -> wrong-VIN times
+  let global = [];
+  const MAX_IPS = 5000, MAX_FAIL_KEYS = 20000;
+  const trim = (map, max) => { while (map.size > max) map.delete(map.keys().next().value); };
   function limited(req, keys) {
     const ip = String(req.headers["cf-connecting-ip"] || req.socket.remoteAddress || "?").slice(0, 64), now = Date.now();
-    if (hits.size > 5000) { hits.clear(); plates.clear(); }
-    const a = (hits.get(ip) || []).filter((t) => now - t < 900_000); a.push(now); hits.set(ip, a);
+    global = global.filter((t) => now - t < 60_000); global.push(now);
+    const a = (hits.get(ip) || []).filter((t) => now - t < 900_000); a.push(now);
+    hits.delete(ip); hits.set(ip, a); trim(hits, MAX_IPS);
     const seen = plates.get(ip) || new Map();
     for (const [k, t] of seen) if (now - t > 3_600_000) seen.delete(k);
     for (const k of keys) if (k) seen.set(k, now);
-    plates.set(ip, seen);
-    return a.length > 400 || seen.size > 15;
+    plates.delete(ip); plates.set(ip, seen); trim(plates, MAX_IPS);
+    return global.length > 3000 || a.length > 400 || seen.size > 15;
+  }
+  const recentFails = (key) => (fails.get(key) || []).filter((t) => Date.now() - t < 86_400_000);
+  const locked = (key) => recentFails(key).length >= 10;
+  function failed(key) {
+    const f = recentFails(key); f.push(Date.now());
+    fails.delete(key); fails.set(key, f); trim(fails, MAX_FAIL_KEYS);
   }
 
   // What the officer fills in. Unknown fields are dropped; nothing here is trusted for display without escaping.
@@ -116,10 +130,13 @@ export function najm(ctx) {
   // Issue: one case per party, in the store the claims desk, tow and evaluation centre already use.
   async function issue(a, by) {
     const t = nowIso(), hex = () => crypto.randomBytes(12).toString("hex");
-    const photoShots = (idx) => a.photos.map((ph, n) => ({
+    // A document photo (registration, licence, ID) goes only to the party it belongs to. Numbering stays
+    // the accident's, so najmN is the same photo on every party's case.
+    const mine = (ph, idx) => ph.cat !== "document" || ph.party === idx;
+    const photoShots = (idx) => a.photos.flatMap((ph, n) => (!mine(ph, idx) ? [] : [{
       id: "najm" + (n + 1), index: 100 + n, status: "captured", damage: ph.party === idx || (ph.party == null && ph.cat === "damage"),
       sha256: ph.sha256, receivedSha256: ph.sha256, photo: true, verified: true, label: ph.label || "", source: "najm", cat: ph.cat, party: ph.party,
-    }));
+    }]));
     for (const p of a.parties) {
       const id = `najm-${hex()}`;
       const others = a.parties.filter((x) => x !== p);
@@ -144,7 +161,7 @@ export function najm(ctx) {
         claim: { status: "received", quotes: [], liability: { najmRef: a.najmRef, ratio: p.liabilityPct, issuedBy: "najm" }, coverage: { insurer: p.insurer, policyNo: p.policyNo }, assignee: "", messages: [] },
       };
       await fsp.mkdir(path.join(caseDir(id), "photos"), { recursive: true });
-      for (const [n, ph] of a.photos.entries()) await fsp.copyFile(path.join(accDir(a.id), "photos", ph.id + ".jpg"), path.join(caseDir(id), "photos", `najm${n + 1}.jpg`));
+      for (const [n, ph] of a.photos.entries()) if (mine(ph, p.idx)) await fsp.copyFile(path.join(accDir(a.id), "photos", ph.id + ".jpg"), path.join(caseDir(id), "photos", `najm${n + 1}.jpg`));
       await save(c);
       p.caseId = id;
       broadcast("case", summary(c)); pushClaim(c, "najm");
@@ -164,21 +181,23 @@ export function najm(ctx) {
         plate: { letters: p.plate.letters, digits: p.plate.digits }, vehicle: { make: p.vehicle.make, model: p.vehicle.model, year: p.vehicle.year, color: p.vehicle.color },
         insurer: p.insurer, policyNo: p.idx === myIdx ? p.policyNo : "", liabilityPct: p.liabilityPct, injuries: p.injuries, damage: p.damage,
       })),
-      photos: a.photos.map((ph, n) => ({ id: "najm" + (n + 1), cat: ph.cat, party: ph.party, label: ph.label || "", sha256: ph.sha256, at: ph.at })),
+      photos: a.photos.map((ph, n) => ({ id: "najm" + (n + 1), cat: ph.cat, party: ph.party, label: ph.label || "", sha256: ph.sha256, at: ph.at }))
+        .filter((ph) => ph.cat !== "document" || ph.party === myIdx),
     };
   }
-  // The issued parties whose plate (and VIN tail, when Najm took the VIN) match this car.
+  // The issued parties whose plate and full VIN both match this car. Never the plate alone.
   function matches(plate, vin) {
-    const key = plateKey(plate?.letters, plate?.digits), tail = vinTail(vin), out = [];
-    if (!key) return out;
+    const key = plateKey(plate?.letters, plate?.digits), v = vinOf(vin), out = [];
+    if (!key || v.length !== 17 || locked(key)) return out;
+    let wrong = false;
     for (const a of accidents.values()) {
       if (a.status !== "issued") continue;
       for (const p of a.parties) {
         if (p.plate.key !== key || !p.caseId) continue;
-        if (tail.length < 6 || vinTail(p.vehicle.vin) !== tail) continue; // plate + VIN tail, never the plate alone
-        out.push({ a, p });
+        if (vinOf(p.vehicle.vin) === v) out.push({ a, p }); else wrong = true;
       }
     }
+    if (wrong && !out.length) failed(key); // a real issued plate with the wrong VIN: counted against the plate
     return out;
   }
   const devHash = (k) => (typeof k === "string" && /^[a-f0-9]{64}$/.test(k) ? sha256(k) : null);
@@ -208,7 +227,9 @@ export function najm(ctx) {
           const cur = cache.get(hit.p.caseId);
           cur.deviceTokenHashes ||= [];
           if (!cur.deviceTokenHashes.includes(dh)) {
-            cur.deviceTokenHashes = [...cur.deviceTokenHashes, dh].slice(-5); // at most five phones per car
+            // At most five phones per car. A sixth is refused rather than silently pushing a linked phone out.
+            if (cur.deviceTokenHashes.length >= 5) throw Object.assign(new Error("this report is already open on five phones"), { code: 409 });
+            cur.deviceTokenHashes = [...cur.deviceTokenHashes, dh];
             cur.timeline.push({ at: nowIso(), event: "najm:opened", by: "driver" });
             cur.updatedAt = nowIso(); await save(cur);
           }
@@ -250,9 +271,16 @@ export function najm(ctx) {
         return send(res, 200, buf, { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600" });
       }
       if (a0.status !== "draft") return send(res, 409, { error: "an issued report can't be changed" });
+      // Status and the photo count are checked again inside the lock: the report may have been issued while
+      // this request waited (or uploaded its body), and an issued report's files must never change.
+      const draftOnly = (cur) => { if (cur.status !== "draft") throw Object.assign(new Error("an issued report can't be changed"), { code: 409 }); };
       if (m === "DELETE") {
-        const a = await withLock(id, async () => { const cur = accidents.get(id); cur.photos = cur.photos.filter((x) => x.id !== pid); cur.updatedAt = nowIso(); await store(cur); return cur; });
-        await fsp.rm(path.join(accDir(id), "photos", pid + ".jpg"), { force: true });
+        const a = await withLock(id, async () => {
+          const cur = accidents.get(id); draftOnly(cur);
+          cur.photos = cur.photos.filter((x) => x.id !== pid); cur.updatedAt = nowIso(); await store(cur);
+          await fsp.rm(path.join(accDir(id), "photos", pid + ".jpg"), { force: true });
+          return cur;
+        });
         return send(res, 200, a);
       }
       if (m === "PUT") {
@@ -262,7 +290,8 @@ export function najm(ctx) {
         if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 415, { error: "jpeg only" });
         const party = q.get("party") === "" || q.get("party") == null ? null : Number(q.get("party"));
         const a = await withLock(id, async () => {
-          const cur = accidents.get(id);
+          const cur = accidents.get(id); draftOnly(cur);
+          if (!cur.photos.some((x) => x.id === pid) && cur.photos.length >= MAX_PHOTOS) throw Object.assign(new Error(`at most ${MAX_PHOTOS} photos`), { code: 409 });
           await fsp.mkdir(path.join(accDir(id), "photos"), { recursive: true });
           await fsp.writeFile(path.join(accDir(id), "photos", pid + ".jpg"), buf);
           cur.photos = cur.photos.filter((x) => x.id !== pid);

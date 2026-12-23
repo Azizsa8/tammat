@@ -138,12 +138,14 @@ setInterval(() => { const n = Date.now(); for (const [k, v] of attempts) if (!v.
 
 // Each case is owned by the phone that created it: it sends a random upload secret with
 // the first report, the server keeps its hash, and every later write must present it.
-function uploadOk(req, c) {
+function uploadOk(req, c, { device = false } = {}) {
   const tok = req.headers["x-upload-token"];
   if (typeof tok !== "string" || tok.length < 32) return false;
   const h = sha256(tok);
-  // A Najm-issued case has no reporting phone; the drivers' phones that opened it hold device keys instead.
-  return sameHex(h, c.uploadTokenHash || "") || (c.deviceTokenHashes || []).some((d) => sameHex(h, d));
+  if (sameHex(h, c.uploadTokenHash || "")) return true;
+  // A Najm-issued case has no reporting phone; the drivers' phones that opened it hold device keys. Those
+  // keys read the claim and answer it (driver sub-routes only): they never add or replace evidence.
+  return device && (c.deviceTokenHashes || []).some((d) => sameHex(h, d));
 }
 function send(res, code, body, headers = {}) {
   const isBuf = Buffer.isBuffer(body);
@@ -408,7 +410,7 @@ async function api(req, res, parts) {
   if (resource === "cases" && ["driver", "decision", "driver-messages", "tow", "najm"].includes(sub)) {
     const cur0 = cache.get(id);
     if (!cur0) return send(res, 404, { error: "unknown case" });
-    if (!uploadOk(req, cur0)) return send(res, 403, { error: "not your case" });
+    if (!uploadOk(req, cur0, { device: true })) return send(res, 403, { error: "not your case" });
     if (sub === "najm" && m === "GET") return N.caseReport(req, res, cur0, shot === "photos" ? parts[6] : null);
     if (sub === "driver" && m === "GET") return send(res, 200, driverView(cur0));
     if (sub === "tow" && m === "POST") {
